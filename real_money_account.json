@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 78.0,
-    "highest_price": 0.1433,
+    "highest_price": 0.143,
     "phase": 1,
     "initial_sl_pct": -1.2,
     "target_tp_pct": 2.2,
@@ -29,7 +29,9 @@
     "obv_trend": "DISTRIBUTING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1795935649699,
-    "btc_entry_price": 59418.94
+    "btc_entry_price": 59418.94,
+    "holding_cycles": 3,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.21% | SL -1.20%)"
   },
   "last_trade_time": "26-11-29<br>07:00",
   "status": "🔴 En Vivo SHORT (ADAUSDT @ $0.1433)",
