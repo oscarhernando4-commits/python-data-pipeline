@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 295,
-    "wins": 174,
-    "losses": 121,
-    "win_rate_pct": 58.98,
-    "total_pnl_usd": 10.0235
+    "wins": 175,
+    "losses": 120,
+    "win_rate_pct": 59.32,
+    "total_pnl_usd": 12.4528
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6424,26 +6424,6 @@
       "exit_price": 0.1463,
       "result": "LOSS",
       "pnl_pct": -1.7878,
-      "pnl_usd": -1.7468,
-      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.67%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 611.8,
-      "notes": "Stop Loss ATR -1.50% (Actual -1.67%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-29 17:12:29",
-      "timestamp_ms": 1795972349835,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "ADAUSDT",
-      "side": "SHORT",
-      "entry_price": 0.1439,
-      "exit_price": 0.1463,
-      "result": "LOSS",
-      "pnl_pct": -1.7878,
       "pnl_usd": -1.7878,
       "exit_reason": "Stop Loss ATR -1.50% (Actual -1.67%)",
       "source": "SIMULATION",
@@ -7011,6 +6991,26 @@
       "min_fii": 60,
       "hold_min": 106.0,
       "notes": "Take Profit ATR +2.50% (Actual +2.77%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-29 19:26:29",
+      "timestamp_ms": 1795980389794,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "PEPEUSDT",
+      "side": "LONG",
+      "entry_price": 3.47e-06,
+      "exit_price": 3.5e-06,
+      "result": "WIN",
+      "pnl_pct": 0.7146,
+      "pnl_usd": 0.6825,
+      "exit_reason": "Trailing Floor +1.27% (Cima +2.02%, Actual +0.86%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 122.0,
+      "notes": "Trailing Floor +1.27% (Cima +2.02%, Actual +0.86%)",
       "context": {}
     }
   ],
