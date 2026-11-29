@@ -1,14 +1,13 @@
 {
   "stats": {
-    "total_trades": 292,
+    "total_trades": 293,
     "wins": 163,
-    "losses": 129,
-    "win_rate_pct": 55.82,
-    "total_pnl_usd": -16.0998
+    "losses": 130,
+    "win_rate_pct": 55.63,
+    "total_pnl_usd": -16.2216
   },
   "learned_rules": {
     "blocked_patterns": [
-      "BLOCK LONG when OBV:ACCUMULATING + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on MORPHOUSDT)",
       "BLOCK LONG when Vol1M:Dead(<0.70x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on IMXUSDT)",
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on SEIUSDT)",
       "BLOCK LONG when Vol1M:Dead(<0.70x) + OBV:ACCUMULATING + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on UNIUSDT)",
@@ -27,7 +26,8 @@
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on TAOUSDT)",
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on ETCUSDT)",
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on ADAUSDT)",
-      "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on MORPHOUSDT)"
+      "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on MORPHOUSDT)",
+      "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on CRVUSDT)"
     ],
     "boosted_patterns": [
       "BOOST LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on JUPUSDT)",
@@ -6940,6 +6940,30 @@
       "hold_min": 589.2,
       "notes": "Stop Loss ATR -1.50% (Actual -1.56%)",
       "context": {}
+    },
+    {
+      "timestamp": "2026-11-29 06:01:23",
+      "timestamp_ms": 1795932083149,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "CRVUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1708,
+      "exit_price": 0.1724,
+      "pnl_usd": -0.1218,
+      "result": "LOSS",
+      "notes": "Real SHORT exited via Time-Stop 24h (Actual -0.94%) (Bruto: -0.94%, Fee: -0.12%, Neto: -1.06%)",
+      "context": {
+        "score": 96,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.2469,
+        "vol_surge": 2.36,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
     }
   ],
   "real_history": [
@@ -14133,6 +14157,30 @@
         "fii_score": 70,
         "obv_trend": "ACCUMULATING",
         "macro_trend_4h": "NEUTRAL"
+      }
+    },
+    {
+      "timestamp": "2026-11-29 06:01:23",
+      "timestamp_ms": 1795932083149,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "CRVUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1708,
+      "exit_price": 0.1724,
+      "pnl_usd": -0.1218,
+      "result": "LOSS",
+      "notes": "Real SHORT exited via Time-Stop 24h (Actual -0.94%) (Bruto: -0.94%, Fee: -0.12%, Neto: -1.06%)",
+      "context": {
+        "score": 96,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.2469,
+        "vol_surge": 2.36,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
       }
     }
   ]
