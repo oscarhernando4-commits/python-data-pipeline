@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-29 21:30:23 UTC",
+  "updated_at": "2026-11-29 21:40:25 UTC",
   "elite_tokens": [
     {
       "symbol": "STXUSDT",
@@ -194,14 +194,6 @@
       "tier": "🟢 A SÓLIDO"
     },
     {
-      "symbol": "DOGEUSDT",
-      "total": 806,
-      "wins": 538,
-      "win_rate": 66.7,
-      "net_pnl": -676.34,
-      "tier": "🟢 A SÓLIDO"
-    },
-    {
       "symbol": "PYTHUSDT",
       "total": 6,
       "wins": 4,
@@ -239,6 +231,14 @@
       "wins": 2,
       "win_rate": 66.7,
       "net_pnl": 0.05,
+      "tier": "🟢 A SÓLIDO"
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "total": 808,
+      "wins": 538,
+      "win_rate": 66.6,
+      "net_pnl": -679.7,
       "tier": "🟢 A SÓLIDO"
     },
     {
@@ -333,6 +333,6 @@
     }
   ],
   "global_sim_wr": 66.1,
-  "total_sim_trades": 95745,
+  "total_sim_trades": 95757,
   "total_real_trades": 303
 }
