@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 295,
-    "wins": 182,
-    "losses": 113,
-    "win_rate_pct": 61.69,
-    "total_pnl_usd": 24.7573
+    "wins": 183,
+    "losses": 112,
+    "win_rate_pct": 62.03,
+    "total_pnl_usd": 28.3439
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,26 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 02:10:28",
-      "timestamp_ms": 1796004628544,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "PENGUUSDT",
-      "side": "LONG",
-      "entry_price": 0.00438,
-      "exit_price": 0.004317,
-      "result": "LOSS",
-      "pnl_pct": -1.5884,
-      "pnl_usd": -1.5866,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.44%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 132.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.44%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 02:18:27",
       "timestamp_ms": 1796005107160,
       "account_id": "SIM-G2",
@@ -7011,6 +6991,26 @@
       "min_fii": 55,
       "hold_min": 482.0,
       "notes": "Time-Stop 8h (Actual -0.42%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 04:26:22",
+      "timestamp_ms": 1796012782249,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "JSTUSDT",
+      "side": "LONG",
+      "entry_price": 0.15306,
+      "exit_price": 0.15644,
+      "result": "WIN",
+      "pnl_pct": 2.0583,
+      "pnl_usd": 2.0,
+      "exit_reason": "Take Profit ATR +2.20% (Actual +2.21%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 191.9,
+      "notes": "Take Profit ATR +2.20% (Actual +2.21%)",
       "context": {}
     }
   ],
