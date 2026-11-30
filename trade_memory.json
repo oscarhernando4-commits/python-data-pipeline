@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 296,
-    "wins": 159,
-    "losses": 137,
-    "win_rate_pct": 53.72,
-    "total_pnl_usd": -30.1249
+    "wins": 160,
+    "losses": 136,
+    "win_rate_pct": 54.05,
+    "total_pnl_usd": -25.9514
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6448,26 +6448,6 @@
       "exit_price": 0.05062,
       "result": "LOSS",
       "pnl_pct": -1.6292,
-      "pnl_usd": -1.5889,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.48%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 372.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.48%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 18:22:30",
-      "timestamp_ms": 1796062950949,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "HBARUSDT",
-      "side": "LONG",
-      "entry_price": 0.05138,
-      "exit_price": 0.05062,
-      "result": "LOSS",
-      "pnl_pct": -1.6292,
       "pnl_usd": -1.6174,
       "exit_reason": "Stop Loss ATR -1.40% (Actual -1.48%)",
       "source": "SIMULATION",
@@ -7035,6 +7015,26 @@
       "min_fii": 60,
       "hold_min": 722.0,
       "notes": "Time-Stop 12h (Actual +0.49%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 22:16:32",
+      "timestamp_ms": 1796076992761,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "OPUSDT",
+      "side": "LONG",
+      "entry_price": 0.0687,
+      "exit_price": 0.0707,
+      "result": "WIN",
+      "pnl_pct": 2.7612,
+      "pnl_usd": 2.5846,
+      "exit_reason": "Take Profit ATR +2.50% (Actual +2.91%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 720.0,
+      "notes": "Take Profit ATR +2.50% (Actual +2.91%)",
       "context": {}
     }
   ],
