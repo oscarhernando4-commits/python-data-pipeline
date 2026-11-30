@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 296,
-    "wins": 160,
-    "losses": 136,
-    "win_rate_pct": 54.05,
-    "total_pnl_usd": -29.7596
+    "wins": 158,
+    "losses": 138,
+    "win_rate_pct": 53.38,
+    "total_pnl_usd": -32.5146
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6438,46 +6438,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 17:24:30",
-      "timestamp_ms": 1796059470713,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "PENGUUSDT",
-      "side": "LONG",
-      "entry_price": 0.004317,
-      "exit_price": 0.004363,
-      "result": "WIN",
-      "pnl_pct": 0.9156,
-      "pnl_usd": 0.8964,
-      "exit_reason": "Trailing Floor +1.10% (Cima +1.85%, Actual +1.07%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 488.0,
-      "notes": "Trailing Floor +1.10% (Cima +1.85%, Actual +1.07%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 17:24:30",
-      "timestamp_ms": 1796059470713,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "DOGEUSDT",
-      "side": "LONG",
-      "entry_price": 0.05756,
-      "exit_price": 0.05832,
-      "result": "WIN",
-      "pnl_pct": 1.1704,
-      "pnl_usd": 1.0962,
-      "exit_reason": "Time-Stop 8h (Actual +1.32%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 482.0,
-      "notes": "Time-Stop 8h (Actual +1.32%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 17:28:31",
       "timestamp_ms": 1796059711644,
       "account_id": "SIM-G0",
@@ -7035,6 +6995,46 @@
       "min_fii": 55,
       "hold_min": 427.8,
       "notes": "Stop Loss ATR -1.40% (Actual -1.50%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 21:16:32",
+      "timestamp_ms": 1796073392020,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "XLMUSDT",
+      "side": "LONG",
+      "entry_price": 0.1225,
+      "exit_price": 0.1224,
+      "result": "LOSS",
+      "pnl_pct": -0.2316,
+      "pnl_usd": -0.2235,
+      "exit_reason": "Time-Stop 12h (Actual -0.08%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 720.0,
+      "notes": "Time-Stop 12h (Actual -0.08%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 21:16:32",
+      "timestamp_ms": 1796073392020,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "SUNUSDT",
+      "side": "LONG",
+      "entry_price": 0.01432,
+      "exit_price": 0.01426,
+      "result": "LOSS",
+      "pnl_pct": -0.569,
+      "pnl_usd": -0.5389,
+      "exit_reason": "Time-Stop 12h (Actual -0.42%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 720.0,
+      "notes": "Time-Stop 12h (Actual -0.42%)",
       "context": {}
     }
   ],
