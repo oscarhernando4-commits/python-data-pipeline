@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-30 15:36:20 UTC",
+  "updated_at": "2026-11-30 15:38:30 UTC",
   "elite_tokens": [
     {
       "symbol": "STXUSDT",
@@ -74,6 +74,14 @@
       "tier": "💎 A+ ÉLITE"
     },
     {
+      "symbol": "INJUSDT",
+      "total": 10,
+      "wins": 8,
+      "win_rate": 80.0,
+      "net_pnl": 0.25,
+      "tier": "💎 A+ ÉLITE"
+    },
+    {
       "symbol": "ONDOUSDT",
       "total": 5,
       "wins": 4,
@@ -111,14 +119,6 @@
       "wins": 4,
       "win_rate": 80.0,
       "net_pnl": 0.2,
-      "tier": "💎 A+ ÉLITE"
-    },
-    {
-      "symbol": "INJUSDT",
-      "total": 9,
-      "wins": 7,
-      "win_rate": 77.8,
-      "net_pnl": 0.17,
       "tier": "💎 A+ ÉLITE"
     },
     {
@@ -235,10 +235,10 @@
     },
     {
       "symbol": "DOGEUSDT",
-      "total": 815,
+      "total": 818,
       "wins": 541,
-      "win_rate": 66.4,
-      "net_pnl": -683.15,
+      "win_rate": 66.1,
+      "net_pnl": -686.87,
       "tier": "🟢 A SÓLIDO"
     },
     {
@@ -301,10 +301,10 @@
     },
     {
       "symbol": "BONKUSDT",
-      "total": 1934,
+      "total": 1935,
       "wins": 482,
       "win_rate": 24.9,
-      "net_pnl": -24442.54,
+      "net_pnl": -24443.61,
       "tier": "☠️ TÓXICO"
     },
     {
@@ -333,6 +333,6 @@
     }
   ],
   "global_sim_wr": 65.9,
-  "total_sim_trades": 96156,
-  "total_real_trades": 303
+  "total_sim_trades": 96184,
+  "total_real_trades": 304
 }
