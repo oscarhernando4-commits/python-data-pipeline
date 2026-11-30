@@ -4,7 +4,7 @@
     "wins": 174,
     "losses": 121,
     "win_rate_pct": 58.98,
-    "total_pnl_usd": 13.5771
+    "total_pnl_usd": 12.6738
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6416,26 +6416,6 @@
     {
       "timestamp": "2026-11-29 23:52:27",
       "timestamp_ms": 1795996347192,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "PUMPUSDT",
-      "side": "LONG",
-      "entry_price": 0.002601,
-      "exit_price": 0.002662,
-      "result": "WIN",
-      "pnl_pct": 2.1953,
-      "pnl_usd": 2.0904,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.35%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 64.1,
-      "notes": "Take Profit ATR +2.20% (Actual +2.35%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-29 23:52:27",
-      "timestamp_ms": 1795996347192,
       "account_id": "SIM-G3",
       "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
       "symbol": "PUMPUSDT",
@@ -7011,6 +6991,26 @@
       "min_fii": 55,
       "hold_min": 64.1,
       "notes": "Take Profit ATR +2.20% (Actual +2.45%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 00:18:28",
+      "timestamp_ms": 1795997908811,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "JUPUSDT",
+      "side": "LONG",
+      "entry_price": 0.2452,
+      "exit_price": 0.2487,
+      "result": "WIN",
+      "pnl_pct": 1.2774,
+      "pnl_usd": 1.1871,
+      "exit_reason": "Trailing Floor +1.45% (Cima +2.20%, Actual +1.43%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 68.1,
+      "notes": "Trailing Floor +1.45% (Cima +2.20%, Actual +1.43%)",
       "context": {}
     }
   ],
