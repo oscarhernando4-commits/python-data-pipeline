@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 295,
-    "wins": 183,
-    "losses": 112,
-    "win_rate_pct": 62.03,
-    "total_pnl_usd": 28.3439
+    "wins": 182,
+    "losses": 113,
+    "win_rate_pct": 61.69,
+    "total_pnl_usd": 27.9048
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,26 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 02:18:27",
-      "timestamp_ms": 1796005107160,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "LINKUSDT",
-      "side": "LONG",
-      "entry_price": 9.032,
-      "exit_price": 9.079,
-      "result": "WIN",
-      "pnl_pct": 0.3704,
-      "pnl_usd": 0.3539,
-      "exit_reason": "Time-Stop 3h (Actual +0.52%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 180.1,
-      "notes": "Time-Stop 3h (Actual +0.52%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 02:48:27",
       "timestamp_ms": 1796006907520,
       "account_id": "SIM-G2",
@@ -7011,6 +6991,26 @@
       "min_fii": 55,
       "hold_min": 191.9,
       "notes": "Take Profit ATR +2.20% (Actual +2.21%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 04:34:22",
+      "timestamp_ms": 1796013262071,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "FLOKIUSDT",
+      "side": "LONG",
+      "entry_price": 1.622e-05,
+      "exit_price": 1.623e-05,
+      "result": "LOSS",
+      "pnl_pct": -0.0883,
+      "pnl_usd": -0.0852,
+      "exit_reason": "Time-Stop 3h (Actual +0.06%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 181.9,
+      "notes": "Time-Stop 3h (Actual +0.06%)",
       "context": {}
     }
   ],
