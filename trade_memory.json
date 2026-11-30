@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 295,
-    "wins": 184,
-    "losses": 111,
-    "win_rate_pct": 62.37,
-    "total_pnl_usd": 31.5493
+    "wins": 185,
+    "losses": 110,
+    "win_rate_pct": 62.71,
+    "total_pnl_usd": 32.5361
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,46 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 00:10:27",
-      "timestamp_ms": 1795997427235,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "TRUMPUSDT",
-      "side": "LONG",
-      "entry_price": 0.711,
-      "exit_price": 0.7,
-      "result": "LOSS",
-      "pnl_pct": -1.6971,
-      "pnl_usd": -1.6971,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.55%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 18.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.55%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 00:12:27",
-      "timestamp_ms": 1795997547818,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "ATOMUSDT",
-      "side": "LONG",
-      "entry_price": 1.139,
-      "exit_price": 1.165,
-      "result": "WIN",
-      "pnl_pct": 2.1327,
-      "pnl_usd": 2.0949,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.28%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 64.1,
-      "notes": "Take Profit ATR +2.20% (Actual +2.28%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 00:14:28",
       "timestamp_ms": 1795997668267,
       "account_id": "SIM-G2",
@@ -7011,6 +6971,46 @@
       "min_fii": 60,
       "hold_min": 222.1,
       "notes": "Trailing Floor +1.20% (Cima +1.95%, Actual +0.98%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 01:30:27",
+      "timestamp_ms": 1796002227506,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "NEXOUSDT",
+      "side": "LONG",
+      "entry_price": 0.61,
+      "exit_price": 0.613,
+      "result": "WIN",
+      "pnl_pct": 0.3418,
+      "pnl_usd": 0.3286,
+      "exit_reason": "Time-Stop 3h (Actual +0.49%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.1,
+      "notes": "Time-Stop 3h (Actual +0.49%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 01:30:27",
+      "timestamp_ms": 1796002227506,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "ICPUSDT",
+      "side": "LONG",
+      "entry_price": 1.895,
+      "exit_price": 1.919,
+      "result": "WIN",
+      "pnl_pct": 1.1165,
+      "pnl_usd": 1.056,
+      "exit_reason": "Trailing Floor +1.36% (Cima +2.11%, Actual +1.27%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 192.1,
+      "notes": "Trailing Floor +1.36% (Cima +2.11%, Actual +1.27%)",
       "context": {}
     }
   ],
