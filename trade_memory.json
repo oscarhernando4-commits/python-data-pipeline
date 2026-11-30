@@ -4,7 +4,7 @@
     "wins": 175,
     "losses": 120,
     "win_rate_pct": 59.32,
-    "total_pnl_usd": 6.0376
+    "total_pnl_usd": 6.7005
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6420,26 +6420,6 @@
       "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
       "symbol": "WIFUSDT",
       "side": "LONG",
-      "entry_price": 0.1349,
-      "exit_price": 0.1365,
-      "result": "WIN",
-      "pnl_pct": 1.0361,
-      "pnl_usd": 0.9918,
-      "exit_reason": "Trailing Floor +1.25% (Cima +2.00%, Actual +1.19%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 138.1,
-      "notes": "Trailing Floor +1.25% (Cima +2.00%, Actual +1.19%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 00:40:28",
-      "timestamp_ms": 1795999228321,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "WIFUSDT",
-      "side": "LONG",
       "entry_price": 0.1347,
       "exit_price": 0.1365,
       "result": "WIN",
@@ -7011,6 +6991,26 @@
       "min_fii": 50,
       "hold_min": 180.1,
       "notes": "Time-Stop 3h (Actual +0.52%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 02:48:27",
+      "timestamp_ms": 1796006907520,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ATOMUSDT",
+      "side": "LONG",
+      "entry_price": 1.159,
+      "exit_price": 1.18,
+      "result": "WIN",
+      "pnl_pct": 1.6619,
+      "pnl_usd": 1.6547,
+      "exit_reason": "Time-Stop 3h (Actual +1.81%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.0,
+      "notes": "Time-Stop 3h (Actual +1.81%)",
       "context": {}
     }
   ],
