@@ -4,7 +4,7 @@
     "wins": 175,
     "losses": 120,
     "win_rate_pct": 59.32,
-    "total_pnl_usd": 6.0147
+    "total_pnl_usd": 6.0376
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,26 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 00:34:27",
-      "timestamp_ms": 1795998867537,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "NEXOUSDT",
-      "side": "LONG",
-      "entry_price": 0.611,
-      "exit_price": 0.614,
-      "result": "WIN",
-      "pnl_pct": 0.341,
-      "pnl_usd": 0.331,
-      "exit_reason": "Time-Stop 3h (Actual +0.49%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 180.1,
-      "notes": "Time-Stop 3h (Actual +0.49%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 00:40:28",
       "timestamp_ms": 1795999228321,
       "account_id": "SIM-G2",
@@ -7011,6 +6991,26 @@
       "min_fii": 60,
       "hold_min": 132.0,
       "notes": "Stop Loss ATR -1.40% (Actual -1.44%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 02:18:27",
+      "timestamp_ms": 1796005107160,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "LINKUSDT",
+      "side": "LONG",
+      "entry_price": 9.032,
+      "exit_price": 9.079,
+      "result": "WIN",
+      "pnl_pct": 0.3704,
+      "pnl_usd": 0.3539,
+      "exit_reason": "Time-Stop 3h (Actual +0.52%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.1,
+      "notes": "Time-Stop 3h (Actual +0.52%)",
       "context": {}
     }
   ],
