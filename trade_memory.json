@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 296,
-    "wins": 158,
-    "losses": 138,
-    "win_rate_pct": 53.38,
-    "total_pnl_usd": -31.4374
+    "wins": 159,
+    "losses": 137,
+    "win_rate_pct": 53.72,
+    "total_pnl_usd": -30.1249
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6438,26 +6438,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 18:04:30",
-      "timestamp_ms": 1796061870553,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "ATOMUSDT",
-      "side": "LONG",
-      "entry_price": 1.18,
-      "exit_price": 1.17,
-      "result": "LOSS",
-      "pnl_pct": -0.9975,
-      "pnl_usd": -0.9975,
-      "exit_reason": "Time-Stop 6h (Actual -0.85%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 362.0,
-      "notes": "Time-Stop 6h (Actual -0.85%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 18:22:30",
       "timestamp_ms": 1796062950949,
       "account_id": "SIM-G4",
@@ -7035,6 +7015,26 @@
       "min_fii": 60,
       "hold_min": 722.0,
       "notes": "Time-Stop 12h (Actual -0.18%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 22:06:32",
+      "timestamp_ms": 1796076392044,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "XLMUSDT",
+      "side": "LONG",
+      "entry_price": 0.1223,
+      "exit_price": 0.1229,
+      "result": "WIN",
+      "pnl_pct": 0.3406,
+      "pnl_usd": 0.315,
+      "exit_reason": "Time-Stop 12h (Actual +0.49%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 722.0,
+      "notes": "Time-Stop 12h (Actual +0.49%)",
       "context": {}
     }
   ],
