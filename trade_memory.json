@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 295,
-    "wins": 164,
-    "losses": 131,
-    "win_rate_pct": 55.59,
-    "total_pnl_usd": -22.3199
+    "wins": 163,
+    "losses": 132,
+    "win_rate_pct": 55.25,
+    "total_pnl_usd": -23.0696
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,46 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 12:00:38",
-      "timestamp_ms": 1796040038930,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "ICPUSDT",
-      "side": "LONG",
-      "entry_price": 1.936,
-      "exit_price": 1.942,
-      "result": "WIN",
-      "pnl_pct": 0.1599,
-      "pnl_usd": 0.1599,
-      "exit_reason": "Time-Stop 6h (Actual +0.31%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 360.2,
-      "notes": "Time-Stop 6h (Actual +0.31%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 12:00:38",
-      "timestamp_ms": 1796040038930,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "SUIUSDT",
-      "side": "LONG",
-      "entry_price": 0.6572,
-      "exit_price": 0.6504,
-      "result": "LOSS",
-      "pnl_pct": -1.1847,
-      "pnl_usd": -1.1694,
-      "exit_reason": "Time-Stop 6h (Actual -1.03%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 360.2,
-      "notes": "Time-Stop 6h (Actual -1.03%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 12:06:31",
       "timestamp_ms": 1796040391099,
       "account_id": "SIM-G2",
@@ -7011,6 +6971,46 @@
       "min_fii": 55,
       "hold_min": 444.1,
       "notes": "Stop Loss ATR -1.40% (Actual -1.42%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 13:20:32",
+      "timestamp_ms": 1796044832258,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "SUNUSDT",
+      "side": "LONG",
+      "entry_price": 0.01435,
+      "exit_price": 0.01424,
+      "result": "LOSS",
+      "pnl_pct": -0.9166,
+      "pnl_usd": -0.894,
+      "exit_reason": "Time-Stop 12h (Actual -0.77%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 720.1,
+      "notes": "Time-Stop 12h (Actual -0.77%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 13:24:32",
+      "timestamp_ms": 1796045072645,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "TIAUSDT",
+      "side": "LONG",
+      "entry_price": 0.3306,
+      "exit_price": 0.3282,
+      "result": "LOSS",
+      "pnl_pct": -0.876,
+      "pnl_usd": -0.8652,
+      "exit_reason": "Time-Stop 6h (Actual -0.73%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 360.2,
+      "notes": "Time-Stop 6h (Actual -0.73%)",
       "context": {}
     }
   ],
