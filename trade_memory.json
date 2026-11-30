@@ -4,7 +4,7 @@
     "wins": 176,
     "losses": 119,
     "win_rate_pct": 59.66,
-    "total_pnl_usd": 9.7055
+    "total_pnl_usd": 9.7914
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,26 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 01:10:28",
-      "timestamp_ms": 1796001028026,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "FLOKIUSDT",
-      "side": "LONG",
-      "entry_price": 1.587e-05,
-      "exit_price": 1.623e-05,
-      "result": "WIN",
-      "pnl_pct": 2.1184,
-      "pnl_usd": 1.9736,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.27%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 140.1,
-      "notes": "Take Profit ATR +2.20% (Actual +2.27%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 01:12:27",
       "timestamp_ms": 1796001147510,
       "account_id": "SIM-G1",
@@ -7011,6 +6991,26 @@
       "min_fii": 60,
       "hold_min": 78.1,
       "notes": "Take Profit ATR +2.50% (Actual +2.60%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 03:14:27",
+      "timestamp_ms": 1796008467024,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ATOMUSDT",
+      "side": "LONG",
+      "entry_price": 1.158,
+      "exit_price": 1.184,
+      "result": "WIN",
+      "pnl_pct": 2.0953,
+      "pnl_usd": 2.0595,
+      "exit_reason": "Take Profit ATR +2.20% (Actual +2.25%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 160.0,
+      "notes": "Take Profit ATR +2.20% (Actual +2.25%)",
       "context": {}
     }
   ],
