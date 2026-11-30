@@ -4,7 +4,7 @@
     "wins": 164,
     "losses": 132,
     "win_rate_pct": 55.41,
-    "total_pnl_usd": -34.998
+    "total_pnl_usd": -34.9675
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6442,26 +6442,6 @@
       "timestamp_ms": 1796053107116,
       "account_id": "SIM-G1",
       "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "IMXUSDT",
-      "side": "LONG",
-      "entry_price": 0.0911,
-      "exit_price": 0.0897,
-      "result": "LOSS",
-      "pnl_pct": -1.6868,
-      "pnl_usd": -1.6574,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.54%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 177.9,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.54%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 15:38:27",
-      "timestamp_ms": 1796053107116,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
       "symbol": "SUIUSDT",
       "side": "LONG",
       "entry_price": 0.6538,
@@ -7035,6 +7015,26 @@
       "min_fii": 60,
       "hold_min": 360.0,
       "notes": "Time-Stop 6h (Actual +0.07%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 15:59:53",
+      "timestamp_ms": 1796054393617,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "FLOKIUSDT",
+      "side": "LONG",
+      "entry_price": 1.612e-05,
+      "exit_price": 1.587e-05,
+      "result": "LOSS",
+      "pnl_pct": -1.7009,
+      "pnl_usd": -1.6269,
+      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.55%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 377.4,
+      "notes": "Stop Loss ATR -1.50% (Actual -1.55%)",
       "context": {}
     }
   ],
