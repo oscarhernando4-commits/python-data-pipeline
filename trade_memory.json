@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 295,
-    "wins": 167,
-    "losses": 128,
-    "win_rate_pct": 56.61,
-    "total_pnl_usd": -15.741
+    "wins": 166,
+    "losses": 129,
+    "win_rate_pct": 56.27,
+    "total_pnl_usd": -18.0871
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6414,46 +6414,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 11:44:30",
-      "timestamp_ms": 1796039070808,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "ZROUSDT",
-      "side": "LONG",
-      "entry_price": 1.114,
-      "exit_price": 1.098,
-      "result": "LOSS",
-      "pnl_pct": -1.5863,
-      "pnl_usd": -1.5257,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.44%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 108.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.44%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 11:52:31",
-      "timestamp_ms": 1796039551421,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "DOGEUSDT",
-      "side": "LONG",
-      "entry_price": 0.05752,
-      "exit_price": 0.05814,
-      "result": "WIN",
-      "pnl_pct": 0.9279,
-      "pnl_usd": 0.8838,
-      "exit_reason": "Trailing Floor +1.11% (Cima +1.86%, Actual +1.08%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 154.0,
-      "notes": "Trailing Floor +1.11% (Cima +1.86%, Actual +1.08%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 11:52:31",
       "timestamp_ms": 1796039551421,
       "account_id": "SIM-G3",
@@ -7011,6 +6971,46 @@
       "min_fii": 50,
       "hold_min": 180.0,
       "notes": "Time-Stop 3h (Actual +0.82%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 13:02:31",
+      "timestamp_ms": 1796043751496,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "HYPEUSDT",
+      "side": "LONG",
+      "entry_price": 65.82,
+      "exit_price": 64.97,
+      "result": "LOSS",
+      "pnl_pct": -1.4414,
+      "pnl_usd": -1.3931,
+      "exit_reason": "Stop Loss ATR -1.20% (Actual -1.29%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 8.0,
+      "notes": "Stop Loss ATR -1.20% (Actual -1.29%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 13:02:31",
+      "timestamp_ms": 1796043751496,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "JUPUSDT",
+      "side": "LONG",
+      "entry_price": 0.2437,
+      "exit_price": 0.24,
+      "result": "LOSS",
+      "pnl_pct": -1.6683,
+      "pnl_usd": -1.5949,
+      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.52%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 200.0,
+      "notes": "Stop Loss ATR -1.50% (Actual -1.52%)",
       "context": {}
     }
   ],
