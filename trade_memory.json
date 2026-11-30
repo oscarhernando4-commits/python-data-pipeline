@@ -4,7 +4,7 @@
     "wins": 160,
     "losses": 135,
     "win_rate_pct": 54.24,
-    "total_pnl_usd": -37.8103
+    "total_pnl_usd": -37.693
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6455,26 +6455,6 @@
     },
     {
       "timestamp": "2026-11-30 09:56:31",
-      "timestamp_ms": 1796032591161,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "ETHUSDT",
-      "side": "LONG",
-      "entry_price": 1674.11,
-      "exit_price": 1648.92,
-      "result": "LOSS",
-      "pnl_pct": -1.6547,
-      "pnl_usd": -1.6547,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.50%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 234.1,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.50%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-11-30 09:56:31",
       "timestamp_ms": 1796032591162,
       "account_id": "SIM-G0",
       "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
@@ -7011,6 +6991,26 @@
       "min_fii": 50,
       "hold_min": 180.0,
       "notes": "Time-Stop 3h (Actual +0.37%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 11:29:38",
+      "timestamp_ms": 1796038178433,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "ZROUSDT",
+      "side": "LONG",
+      "entry_price": 1.119,
+      "exit_price": 1.103,
+      "result": "LOSS",
+      "pnl_pct": -1.5798,
+      "pnl_usd": -1.5374,
+      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.43%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 105.1,
+      "notes": "Stop Loss ATR -1.40% (Actual -1.43%)",
       "context": {}
     }
   ],
