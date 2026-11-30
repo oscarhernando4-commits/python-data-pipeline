@@ -4,7 +4,7 @@
     "wins": 159,
     "losses": 137,
     "win_rate_pct": 53.72,
-    "total_pnl_usd": -28.0391
+    "total_pnl_usd": -27.3999
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6438,26 +6438,6 @@
       }
     },
     {
-      "timestamp": "2026-11-30 15:48:32",
-      "timestamp_ms": 1796053712835,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "LINKUSDT",
-      "side": "LONG",
-      "entry_price": 9.097,
-      "exit_price": 9.038,
-      "result": "LOSS",
-      "pnl_pct": -0.7986,
-      "pnl_usd": -0.7808,
-      "exit_reason": "Time-Stop 8h (Actual -0.65%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 480.0,
-      "notes": "Time-Stop 8h (Actual -0.65%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-11-30 15:52:32",
       "timestamp_ms": 1796053952100,
       "account_id": "SIM-G4",
@@ -7035,6 +7015,26 @@
       "min_fii": 50,
       "hold_min": 181.8,
       "notes": "Time-Stop 3h (Actual -0.78%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-11-30 17:15:33",
+      "timestamp_ms": 1796058933925,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "ETCUSDT",
+      "side": "LONG",
+      "entry_price": 5.71,
+      "exit_price": 5.71,
+      "result": "LOSS",
+      "pnl_pct": -0.15,
+      "pnl_usd": -0.1416,
+      "exit_reason": "Time-Stop 8h (Actual +0.00%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 481.1,
+      "notes": "Time-Stop 8h (Actual +0.00%)",
       "context": {}
     }
   ],
