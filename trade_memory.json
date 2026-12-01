@@ -4,7 +4,7 @@
     "wins": 173,
     "losses": 124,
     "win_rate_pct": 58.25,
-    "total_pnl_usd": -5.1365
+    "total_pnl_usd": -4.1186
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6468,26 +6468,6 @@
       "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
       "symbol": "OPUSDT",
       "side": "LONG",
-      "entry_price": 0.0729,
-      "exit_price": 0.0737,
-      "result": "WIN",
-      "pnl_pct": 0.9474,
-      "pnl_usd": 0.9074,
-      "exit_reason": "Trailing Floor +1.17% (Cima +1.92%, Actual +1.10%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 174.0,
-      "notes": "Trailing Floor +1.17% (Cima +1.92%, Actual +1.10%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 16:34:21",
-      "timestamp_ms": 1796142861332,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "OPUSDT",
-      "side": "LONG",
       "entry_price": 0.0728,
       "exit_price": 0.0737,
       "result": "WIN",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 122.0,
       "notes": "Take Profit ATR +2.50% (Actual +2.81%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 18:40:21",
+      "timestamp_ms": 1796150421948,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "INJUSDT",
+      "side": "LONG",
+      "entry_price": 6.151,
+      "exit_price": 6.288,
+      "result": "WIN",
+      "pnl_pct": 2.0773,
+      "pnl_usd": 1.9253,
+      "exit_reason": "Take Profit ATR +2.20% (Actual +2.23%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 218.0,
+      "notes": "Take Profit ATR +2.20% (Actual +2.23%)",
       "context": {}
     }
   ],
