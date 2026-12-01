@@ -4,7 +4,7 @@
     "wins": 159,
     "losses": 138,
     "win_rate_pct": 53.54,
-    "total_pnl_usd": -49.2954
+    "total_pnl_usd": -48.6163
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,26 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-01 22:38:21",
-      "timestamp_ms": 1796164701383,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "CRVUSDT",
-      "side": "LONG",
-      "entry_price": 0.1751,
-      "exit_price": 0.1723,
-      "result": "LOSS",
-      "pnl_pct": -1.7491,
-      "pnl_usd": -1.6593,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.60%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 54.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.60%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-01 22:40:22",
       "timestamp_ms": 1796164822197,
       "account_id": "SIM-G0",
@@ -7059,6 +7039,26 @@
       "min_fii": 55,
       "hold_min": 68.0,
       "notes": "Stop Loss ATR -1.40% (Actual -1.45%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 23:25:43",
+      "timestamp_ms": 1796167543197,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "SOLUSDT",
+      "side": "LONG",
+      "entry_price": 73.21,
+      "exit_price": 72.58,
+      "result": "LOSS",
+      "pnl_pct": -1.0105,
+      "pnl_usd": -0.9802,
+      "exit_reason": "Time-Stop 6h (Actual -0.86%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 361.1,
+      "notes": "Time-Stop 6h (Actual -0.86%)",
       "context": {}
     }
   ],
