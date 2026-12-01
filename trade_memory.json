@@ -4,7 +4,7 @@
     "wins": 186,
     "losses": 111,
     "win_rate_pct": 62.63,
-    "total_pnl_usd": 33.5936
+    "total_pnl_usd": 31.123
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,26 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-01 11:02:27",
-      "timestamp_ms": 1796122947938,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "STXUSDT",
-      "side": "LONG",
-      "entry_price": 0.269,
-      "exit_price": 0.2763,
-      "result": "WIN",
-      "pnl_pct": 2.5638,
-      "pnl_usd": 2.5191,
-      "exit_reason": "Take Profit ATR +2.50% (Actual +2.71%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 448.1,
-      "notes": "Take Profit ATR +2.50% (Actual +2.71%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-01 11:06:27",
       "timestamp_ms": 1796123187276,
       "account_id": "SIM-G1",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 362.0,
       "notes": "Time-Stop 6h (Actual +1.03%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 12:14:22",
+      "timestamp_ms": 1796127262405,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ADAUSDT",
+      "side": "LONG",
+      "entry_price": 0.1511,
+      "exit_price": 0.1514,
+      "result": "WIN",
+      "pnl_pct": 0.0485,
+      "pnl_usd": 0.0485,
+      "exit_reason": "Time-Stop 3h (Actual +0.20%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 181.9,
+      "notes": "Time-Stop 3h (Actual +0.20%)",
       "context": {}
     }
   ],
