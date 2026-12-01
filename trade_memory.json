@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 189,
-    "losses": 108,
-    "win_rate_pct": 63.64,
-    "total_pnl_usd": 37.4135
+    "wins": 188,
+    "losses": 109,
+    "win_rate_pct": 63.3,
+    "total_pnl_usd": 33.8184
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6464,26 +6464,6 @@
     {
       "timestamp": "2026-12-01 02:52:20",
       "timestamp_ms": 1796093540251,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "DOGEUSDT",
-      "side": "LONG",
-      "entry_price": 0.05936,
-      "exit_price": 0.06067,
-      "result": "WIN",
-      "pnl_pct": 2.0569,
-      "pnl_usd": 2.0569,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.21%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 171.8,
-      "notes": "Take Profit ATR +2.20% (Actual +2.21%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 02:52:20",
-      "timestamp_ms": 1796093540251,
       "account_id": "SIM-G2",
       "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
       "symbol": "DOGEUSDT",
@@ -7059,6 +7039,26 @@
       "min_fii": 55,
       "hold_min": 48.0,
       "notes": "Trailing Floor +1.13% (Cima +1.88%, Actual +0.89%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 04:18:20",
+      "timestamp_ms": 1796098700080,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "TRUMPUSDT",
+      "side": "LONG",
+      "entry_price": 0.797,
+      "exit_price": 0.785,
+      "result": "LOSS",
+      "pnl_pct": -1.6556,
+      "pnl_usd": -1.5382,
+      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.51%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 40.0,
+      "notes": "Stop Loss ATR -1.50% (Actual -1.51%)",
       "context": {}
     }
   ],
