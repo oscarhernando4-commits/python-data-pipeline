@@ -15,8 +15,8 @@
     "side": "LONG",
     "setup": "DECOUPLED_LEADER",
     "quantity": 2050.0,
-    "highest_price": 0.002836,
-    "phase": 1,
+    "highest_price": 0.002845,
+    "phase": 2,
     "initial_sl_pct": -2.8,
     "target_tp_pct": 5.0,
     "max_hold_hours": 20.0,
@@ -29,7 +29,7 @@
     "entry_time_ms": 1796083248131,
     "btc_entry_price": 59526.37,
     "holding_cycles": 62,
-    "volatility_regime": "F1 Proteccion ATR (Cima +1.14% | SL -2.80%)"
+    "volatility_regime": "F2 Ganancia Asegurada (Cima +1.46% | Piso +0.86%)"
   },
   "last_trade_time": "26-12-01<br>00:00",
   "status": "🔵 En Vivo LONG (PUMPUSDT @ $0.0028)",
