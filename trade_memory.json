@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 182,
-    "losses": 115,
-    "win_rate_pct": 61.28,
-    "total_pnl_usd": 14.0098
+    "wins": 183,
+    "losses": 114,
+    "win_rate_pct": 61.62,
+    "total_pnl_usd": 15.6243
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,26 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-01 15:50:23",
-      "timestamp_ms": 1796140223824,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "JSTUSDT",
-      "side": "LONG",
-      "entry_price": 0.16025,
-      "exit_price": 0.158,
-      "result": "LOSS",
-      "pnl_pct": -1.5541,
-      "pnl_usd": -1.4973,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.40%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 128.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.40%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-01 15:52:23",
       "timestamp_ms": 1796140343420,
       "account_id": "SIM-G2",
@@ -7059,6 +7039,26 @@
       "min_fii": 55,
       "hold_min": 136.0,
       "notes": "Trailing Floor +1.07% (Cima +1.82%, Actual +1.07%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 17:04:53",
+      "timestamp_ms": 1796144693502,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "AVAXUSDT",
+      "side": "LONG",
+      "entry_price": 6.583,
+      "exit_price": 6.601,
+      "result": "WIN",
+      "pnl_pct": 0.1234,
+      "pnl_usd": 0.1172,
+      "exit_reason": "Time-Stop 3h (Actual +0.27%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.5,
+      "notes": "Time-Stop 3h (Actual +0.27%)",
       "context": {}
     }
   ],
