@@ -4,7 +4,7 @@
     "wins": 186,
     "losses": 111,
     "win_rate_pct": 62.63,
-    "total_pnl_usd": 34.7658
+    "total_pnl_usd": 34.126
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6464,26 +6464,6 @@
     {
       "timestamp": "2026-12-01 10:02:27",
       "timestamp_ms": 1796119347325,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "NEARUSDT",
-      "side": "LONG",
-      "entry_price": 3.248,
-      "exit_price": 3.289,
-      "result": "WIN",
-      "pnl_pct": 1.1123,
-      "pnl_usd": 1.082,
-      "exit_reason": "Trailing Floor +1.28% (Cima +2.03%, Actual +1.26%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 204.1,
-      "notes": "Trailing Floor +1.28% (Cima +2.03%, Actual +1.26%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 10:02:27",
-      "timestamp_ms": 1796119347325,
       "account_id": "SIM-G2",
       "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
       "symbol": "QNTUSDT",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 464.1,
       "notes": "Take Profit ATR +2.50% (Actual +2.52%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 11:34:27",
+      "timestamp_ms": 1796124867473,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "ADAUSDT",
+      "side": "LONG",
+      "entry_price": 0.1508,
+      "exit_price": 0.1517,
+      "result": "WIN",
+      "pnl_pct": 0.4468,
+      "pnl_usd": 0.4422,
+      "exit_reason": "Time-Stop 6h (Actual +0.60%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 360.1,
+      "notes": "Time-Stop 6h (Actual +0.60%)",
       "context": {}
     }
   ],
