@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 164,
-    "losses": 133,
-    "win_rate_pct": 55.22,
-    "total_pnl_usd": -28.0608
+    "wins": 165,
+    "losses": 132,
+    "win_rate_pct": 55.56,
+    "total_pnl_usd": -25.475
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,26 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-01 08:24:27",
-      "timestamp_ms": 1796113467710,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "ETCUSDT",
-      "side": "LONG",
-      "entry_price": 5.85,
-      "exit_price": 5.76,
-      "result": "LOSS",
-      "pnl_pct": -1.6885,
-      "pnl_usd": -1.5907,
-      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.54%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 326.1,
-      "notes": "Stop Loss ATR -1.50% (Actual -1.54%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-01 08:26:27",
       "timestamp_ms": 1796113587218,
       "account_id": "SIM-G1",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 180.1,
       "notes": "Time-Stop 3h (Actual +0.60%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 09:34:27",
+      "timestamp_ms": 1796117667765,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ZECUSDT",
+      "side": "LONG",
+      "entry_price": 842.74,
+      "exit_price": 852.39,
+      "result": "WIN",
+      "pnl_pct": 0.9951,
+      "pnl_usd": 0.9951,
+      "exit_reason": "Time-Stop 3h (Actual +1.15%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.1,
+      "notes": "Time-Stop 3h (Actual +1.15%)",
       "context": {}
     }
   ],
