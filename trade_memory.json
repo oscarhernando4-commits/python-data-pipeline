@@ -4,7 +4,7 @@
     "wins": 189,
     "losses": 108,
     "win_rate_pct": 63.64,
-    "total_pnl_usd": 46.2475
+    "total_pnl_usd": 47.1129
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6464,26 +6464,6 @@
     {
       "timestamp": "2026-12-01 02:50:20",
       "timestamp_ms": 1796093420509,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "OPUSDT",
-      "side": "LONG",
-      "entry_price": 0.0712,
-      "exit_price": 0.0729,
-      "result": "WIN",
-      "pnl_pct": 2.2376,
-      "pnl_usd": 2.1155,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.39%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 169.8,
-      "notes": "Take Profit ATR +2.20% (Actual +2.39%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 02:50:20",
-      "timestamp_ms": 1796093420509,
       "account_id": "SIM-G3",
       "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
       "symbol": "DOTUSDT",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 193.8,
       "notes": "Trailing Floor +1.46% (Cima +2.21%, Actual +1.45%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 03:32:20",
+      "timestamp_ms": 1796095940067,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "PEPEUSDT",
+      "side": "LONG",
+      "entry_price": 3.66e-06,
+      "exit_price": 3.78e-06,
+      "result": "WIN",
+      "pnl_pct": 3.1287,
+      "pnl_usd": 2.9809,
+      "exit_reason": "Take Profit ATR +2.50% (Actual +3.28%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 24.0,
+      "notes": "Take Profit ATR +2.50% (Actual +3.28%)",
       "context": {}
     }
   ],
