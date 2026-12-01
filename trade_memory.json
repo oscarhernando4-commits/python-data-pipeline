@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 172,
-    "losses": 125,
-    "win_rate_pct": 57.91,
-    "total_pnl_usd": -7.9839
+    "wins": 170,
+    "losses": 127,
+    "win_rate_pct": 57.24,
+    "total_pnl_usd": -13.8163
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,46 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-01 20:46:22",
-      "timestamp_ms": 1796157982175,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "BNBUSDT",
-      "side": "LONG",
-      "entry_price": 558.68,
-      "exit_price": 571.1,
-      "result": "WIN",
-      "pnl_pct": 2.0731,
-      "pnl_usd": 1.9381,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.22%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 366.0,
-      "notes": "Take Profit ATR +2.20% (Actual +2.22%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 20:46:22",
-      "timestamp_ms": 1796157982175,
-      "account_id": "SIM-G4",
-      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
-      "symbol": "BNBUSDT",
-      "side": "LONG",
-      "entry_price": 558.68,
-      "exit_price": 571.1,
-      "result": "WIN",
-      "pnl_pct": 2.0731,
-      "pnl_usd": 1.9552,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.22%)",
-      "source": "SIMULATION",
-      "min_score": 80,
-      "min_fii": 55,
-      "hold_min": 366.0,
-      "notes": "Take Profit ATR +2.20% (Actual +2.22%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-01 21:00:28",
       "timestamp_ms": 1796158828548,
       "account_id": "SIM-G1",
@@ -7059,6 +7019,46 @@
       "min_fii": 50,
       "hold_min": 144.0,
       "notes": "Stop Loss ATR -1.20% (Actual -1.28%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 21:58:22",
+      "timestamp_ms": 1796162302882,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "AVAXUSDT",
+      "side": "LONG",
+      "entry_price": 6.639,
+      "exit_price": 6.566,
+      "result": "LOSS",
+      "pnl_pct": -1.2496,
+      "pnl_usd": -1.2496,
+      "exit_reason": "Time-Stop 6h (Actual -1.10%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 360.0,
+      "notes": "Time-Stop 6h (Actual -1.10%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 22:00:28",
+      "timestamp_ms": 1796162428824,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "DOGEUSDT",
+      "side": "LONG",
+      "entry_price": 0.05931,
+      "exit_price": 0.05899,
+      "result": "LOSS",
+      "pnl_pct": -0.6895,
+      "pnl_usd": -0.6895,
+      "exit_reason": "Time-Stop 3h (Actual -0.54%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 182.1,
+      "notes": "Time-Stop 3h (Actual -0.54%)",
       "context": {}
     }
   ],
