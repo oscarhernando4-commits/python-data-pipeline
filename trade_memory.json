@@ -4,7 +4,7 @@
     "wins": 162,
     "losses": 135,
     "win_rate_pct": 54.55,
-    "total_pnl_usd": -32.1755
+    "total_pnl_usd": -32.1621
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6512,26 +6512,6 @@
       "exit_price": 0.1225,
       "result": "LOSS",
       "pnl_pct": -1.5981,
-      "pnl_usd": -1.5647,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.45%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 205.9,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.45%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 06:26:21",
-      "timestamp_ms": 1796106381558,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "FETUSDT",
-      "side": "LONG",
-      "entry_price": 0.1243,
-      "exit_price": 0.1225,
-      "result": "LOSS",
-      "pnl_pct": -1.5981,
       "pnl_usd": -1.538,
       "exit_reason": "Stop Loss ATR -1.40% (Actual -1.45%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 180.0,
       "notes": "Time-Stop 3h (Actual -0.59%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-01 07:40:21",
+      "timestamp_ms": 1796110821887,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "TRUMPUSDT",
+      "side": "LONG",
+      "entry_price": 0.785,
+      "exit_price": 0.774,
+      "result": "LOSS",
+      "pnl_pct": -1.5513,
+      "pnl_usd": -1.5513,
+      "exit_reason": "Stop Loss ATR -1.20% (Actual -1.40%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 94.0,
+      "notes": "Stop Loss ATR -1.20% (Actual -1.40%)",
       "context": {}
     }
   ],
