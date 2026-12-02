@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 177,
-    "losses": 120,
-    "win_rate_pct": 59.6,
-    "total_pnl_usd": -0.9992
+    "wins": 179,
+    "losses": 118,
+    "win_rate_pct": 60.27,
+    "total_pnl_usd": 1.5505
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,46 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-02 10:54:27",
-      "timestamp_ms": 1796208867146,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "AVAXUSDT",
-      "side": "LONG",
-      "entry_price": 6.471,
-      "exit_price": 6.46,
-      "result": "LOSS",
-      "pnl_pct": -0.32,
-      "pnl_usd": -0.2888,
-      "exit_reason": "Time-Stop 3h (Actual -0.17%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 180.0,
-      "notes": "Time-Stop 3h (Actual -0.17%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 10:56:26",
-      "timestamp_ms": 1796208986429,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "CAKEUSDT",
-      "side": "LONG",
-      "entry_price": 1.57,
-      "exit_price": 1.546,
-      "result": "LOSS",
-      "pnl_pct": -1.6787,
-      "pnl_usd": -1.6713,
-      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.53%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 254.0,
-      "notes": "Stop Loss ATR -1.50% (Actual -1.53%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-02 10:58:26",
       "timestamp_ms": 1796209106728,
       "account_id": "SIM-G2",
@@ -7059,6 +7019,46 @@
       "min_fii": 50,
       "hold_min": 180.0,
       "notes": "Time-Stop 3h (Actual +1.42%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 13:42:30",
+      "timestamp_ms": 1796218950029,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ASTERUSDT",
+      "side": "LONG",
+      "entry_price": 0.477,
+      "exit_price": 0.4791,
+      "result": "WIN",
+      "pnl_pct": 0.2903,
+      "pnl_usd": 0.2888,
+      "exit_reason": "Time-Stop 3h (Actual +0.44%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.1,
+      "notes": "Time-Stop 3h (Actual +0.44%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 13:44:28",
+      "timestamp_ms": 1796219068257,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ZROUSDT",
+      "side": "LONG",
+      "entry_price": 1.067,
+      "exit_price": 1.072,
+      "result": "WIN",
+      "pnl_pct": 0.3186,
+      "pnl_usd": 0.3008,
+      "exit_reason": "Time-Stop 3h (Actual +0.47%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.0,
+      "notes": "Time-Stop 3h (Actual +0.47%)",
       "context": {}
     }
   ],
