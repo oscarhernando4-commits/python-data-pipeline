@@ -4,7 +4,7 @@
     "wins": 166,
     "losses": 131,
     "win_rate_pct": 55.89,
-    "total_pnl_usd": -15.2504
+    "total_pnl_usd": -14.6332
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 0.0141,
       "result": "LOSS",
       "pnl_pct": -2.2333,
-      "pnl_usd": -2.1149,
-      "exit_reason": "Stop Loss ATR -1.50% (Actual -2.08%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 86.1,
-      "notes": "Stop Loss ATR -1.50% (Actual -2.08%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 00:06:28",
-      "timestamp_ms": 1796169988621,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "WLFIUSDT",
-      "side": "LONG",
-      "entry_price": 0.0144,
-      "exit_price": 0.0141,
-      "result": "LOSS",
-      "pnl_pct": -2.2333,
       "pnl_usd": -2.1695,
       "exit_reason": "Stop Loss ATR -1.50% (Actual -2.08%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 180.1,
       "notes": "Time-Stop 3h (Actual +0.03%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 02:02:08",
+      "timestamp_ms": 1796176928855,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "WIFUSDT",
+      "side": "LONG",
+      "entry_price": 0.1378,
+      "exit_price": 0.1358,
+      "result": "LOSS",
+      "pnl_pct": -1.6014,
+      "pnl_usd": -1.4977,
+      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.45%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 207.8,
+      "notes": "Stop Loss ATR -1.40% (Actual -1.45%)",
       "context": {}
     }
   ],
