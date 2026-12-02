@@ -15,12 +15,69 @@ on:
     types: [trigger_quant_trade] # Disparador Maestro Oficial desde Cron-Job.org (Cada 4 horas a las :56)
 
 
-concurrency:
-  group: "continuous-quant-engine"
-  cancel-in-progress: false # Permite que el ciclo en curso complete su ejecución protegiendo posiciones abiertas
-
 jobs:
+  check_overlap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      should_run: ${{ steps.guard.outputs.should_run }}
+    steps:
+      - name: 🛡️ Guard schedule backup against duplicate Cron-Job.org runs
+        id: guard
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request
+          from datetime import datetime, timezone
+          ev = os.getenv("GITHUB_EVENT_NAME", "")
+          out_path = os.getenv("GITHUB_OUTPUT")
+          def set_out(val):
+              with open(out_path, "a") as f:
+                  f.write(f"should_run={val}\n")
+          if ev != "schedule":
+              set_out("true")
+              raise SystemExit(0)
+          repo = os.getenv("GITHUB_REPOSITORY")
+          run_id = str(os.getenv("GITHUB_RUN_ID", ""))
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/actions/runs?per_page=10",
+              headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {os.getenv('GITHUB_TOKEN','')}"}
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  runs = json.loads(resp.read().decode()).get("workflow_runs", [])
+              now = datetime.now(timezone.utc)
+              for r in runs:
+                  if str(r.get("id")) == run_id:
+                      continue
+                  if r.get("status") in ("in_progress", "queued", "waiting"):
+                      print(f"Skip schedule backup: run #{r.get('run_number')} already {r.get('status')}")
+                      set_out("false")
+                      raise SystemExit(0)
+                  t0 = datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
+                  t1 = datetime.fromisoformat(r["updated_at"].replace("Z", "+00:00"))
+                  dur_m = (t1 - t0).total_seconds() / 60.0
+                  age_m = (now - t0).total_seconds() / 60.0
+                  # Only treat real trading runs (duration >= 5m or dispatch/push) as recent coverage
+                  if age_m < 210 and r.get("conclusion") == "success" and (dur_m >= 5.0 or r.get("event") != "schedule"):
+                      print(f"Skip schedule backup: run #{r.get('run_number')} ran {age_m:.1f}m ago (dur={dur_m:.1f}m)")
+                      set_out("false")
+                      raise SystemExit(0)
+              set_out("true")
+          except Exception as e:
+              print("Overlap check fallback true:", e)
+              set_out("true")
+          PY
+
   continuous_trade_and_sync:
+    needs: check_overlap
+    if: needs.check_overlap.outputs.should_run == 'true'
+    concurrency:
+      group: "continuous-quant-engine"
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 270 # 4.5 hours hard limit
     permissions:

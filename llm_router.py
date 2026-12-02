@@ -624,13 +624,13 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     Tu misión es validar candidatos pre-filtrados por nuestro motor cuantitativo multi-régimen (1H + 4H + Flujo Taker + OBV),
     vetando únicamente manipulaciones evidentes, iliquidez extrema o shocks externos graves.
     REGLA DE ORO: El edge estadístico validado en velas reales de 1 minuto proviene de:
-      - BULL (RS_BREAK / DECOUPLED_LEADER): Líderes con Fuerza Relativa (RS_8H >= +1.4%, RS_24H >= +1.5%), ruptura alcista de techo de 8h/12h, OBV acumulando y TakerBuy >= 54%. Acción: BUY_LONG.
-      - BEAR CRASH (BEAR_SHORT): Rezago débil (RS_8H <= -1.0%), ruptura bajista de mínimo 8h bajo BTC 4H bajista, OBV distribuyendo y TakerSell dominante (TakerBuy <= 47%). Acción: SELL_SHORT.
+      - BULL / RECOVERY (RS_BREAK / EARLY_RECOVERY / DECOUPLED_LEADER): Líderes con Fuerza Relativa (RS_8H >= +1.4%, RS_24H >= +1.5% o +5% desacoplado), ruptura alcista de techo de 8h/12h, OBV 1H acumulando y TakerBuy 1H >= 54%. Acción: BUY_LONG.
+      - BEAR CRASH (BEAR_SHORT): Rezago débil (RS_8H <= -1.0%), ruptura bajista de mínimo 8h bajo BTC 4H bajista, OBV 1H distribuyendo y TakerSell dominante (TakerBuy <= 47%). Acción: SELL_SHORT.
 
     ═══════════════════════════════════════════════════════════
     🔴 VETOS DE HIERRO — SOLO SI OCURRE UNO DE ESTOS:
     ═══════════════════════════════════════════════════════════
-    V1. Inconsistencia extrema: acción sugerida BUY_LONG pero OBV=DISTRIBUTING y TakerBuy < 42% (o SELL_SHORT con OBV=ACCUMULATING y TakerBuy > 58%).
+    V1. Contradicción estructural en vela 1H cerrada (NOTA: fluctuaciones de Order Flow 1M NO vetan un setup QuantEdge cuyo TakerBuy 1H y OBV 1H ya están confirmados).
     V2. Spread o iliquidez severa: Muro Bids < $8,000 USDT o Bids < 25% (para LONG).
     V3. Riesgo de Dump / Manipulación de noticia hack/delisting grave >= 70%.
     V4. Vela blow-off vertical parabolica sin volumen ni soporte estructural.
@@ -639,8 +639,8 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     ═══════════════════════════════════════════════════════════
     ✅ REQUISITOS PARA APROBAR:
     ═══════════════════════════════════════════════════════════
-    R1. Respetar la dirección cuantitativa pre-calculada: BUY_LONG en RS_BREAK/DECOUPLED_LEADER o SELL_SHORT en BEAR_SHORT.
-    R2. Flujo taker y OBV alineados con la dirección del candidato.
+    R1. Respetar la dirección cuantitativa pre-calculada: BUY_LONG en RS_BREAK/EARLY_RECOVERY/DECOUPLED_LEADER o SELL_SHORT en BEAR_SHORT.
+    R2. Flujo taker y OBV de vela 1H alineados con la dirección del candidato (ignorar ruido de 1 minuto).
     R3. Perfil limpio o con respaldo cuantitativo (Score >= 80).
     R4. Confianza mínima para aprobar: 75%. Si hay veto sólido -> HOLD.
 

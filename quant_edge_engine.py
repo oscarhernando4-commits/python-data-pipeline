@@ -246,7 +246,7 @@ def compute_trade_exit_decision(
     elif setup == "BEAR_SHORT":
         eff_sl = float(sl_pct) if sl_pct is not None else -max(1.20, min(3.00, round(atr * 1.7, 2)))
         eff_tp = float(tp_pct) if tp_pct is not None else max(2.20, min(5.50, round(atr * 3.0, 2)))
-        eff_max_h = float(max_hold_hours or 24.0)
+        eff_max_h = float(max_hold_hours or 12.0)
         high_trig, low_trig = 2.40, 1.50
         high_floor = round(highest_pnl_pct * 0.72, 4)
         low_floor = round(max(0.85, highest_pnl_pct - 0.65), 4)
@@ -386,7 +386,7 @@ def evaluate_asset_signal(
 
     # 1. BULL: Relative Strength Leader 8H Breakout (Spot LONG)
     if macro["is_bull"] and _not_cooled("LONG"):
-        res_bull = _eval_rs_breakout("RS_BREAK", vs_min=1.25, tbuy_min=54.0, rs8_min=0.014, rs24_min=0.015)
+        res_bull = _eval_rs_breakout("RS_BREAK", vs_min=1.40, tbuy_min=54.0, rs8_min=0.014, rs24_min=0.015)
         if res_bull:
             return res_bull
 

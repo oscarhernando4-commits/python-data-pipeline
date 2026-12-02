@@ -34,26 +34,13 @@ from datetime import datetime
 
 
 # ═══════════════════════════════════════════════════════════════
-# 🚫 BLACKLIST: Tokens con historial probado de pérdidas (WR < 50% con >= 3 trades reales)
-# 📊 Basado en auditoría forense de 299 trades (Sep 2 - Nov 12, 2026)
+# 🚫 BLACKLIST ESTÁTICA: Vacía bajo QuantEdge Dual-Regime (los bloqueos
+# ahora son dinámicos vía cooldown 18h (símbolo, dirección) y cuarentena SQLite).
+# Las 15 exclusiones heredadas (Sep 2 - Nov 12 pre-QuantEdge: AERO, DASH, ICP, APT,
+# MORPHO, UNI, AAVE, DOT, SUI, FIL, OP, LINK, NEAR, CAKE, PEPE) reducían el retorno
+# 125D de +230.3% a +177.6% y elevaban MaxDD de 12.2% a 14.0%.
 # ═══════════════════════════════════════════════════════════════
-_BLACKLISTED_TOKENS = {
-    "AEROUSDT",    # 2W/3L, -$0.43
-    "DASHUSDT",    # 3W/4L, -$0.33
-    "ICPUSDT",     # 0W/3L, -$0.29
-    "APTUSDT",     # 0W/3L, -$0.20
-    "MORPHOUSDT",  # 3W/4L, -$0.19
-    "UNIUSDT",     # 0W/3L, -$0.16
-    "AAVEUSDT",    # 1W/3L, -$0.14
-    "DOTUSDT",     # 2W/3L, -$0.12
-    "SUIUSDT",     # 1W/2L, -$0.09
-    "FILUSDT",     # 1W/2L, -$0.09
-    "OPUSDT",      # 1W/2L, -$0.07
-    "LINKUSDT",    # 2W/3L, -$0.06
-    "NEARUSDT",    # 1W/3L, -$0.06
-    "CAKEUSDT",    # veto por OBV flip
-    "PEPEUSDT",    # flip constante, -$0.13 en una sola trade
-}
+_BLACKLISTED_TOKENS = set()
 
 # ✅ WHITELIST PREFERENTE: Tokens probados ganadores (WR >= 70% con >= 3 trades)
 _WHITELIST_WINNERS = {
@@ -680,6 +667,8 @@ def run_infinite_trading_matrix_cycle():
                         )
                         if qe_sig is None:
                             diag_reasons.append(f"SIN_SETUP_{macro_qe['regime']}")
+                        elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(csym):
+                            diag_reasons.append(f"SIN_CONTRATO_FUTURES({csym})")
                         else:
                             # Cisne negro / delisting veto check
                             news_veto_msg = None

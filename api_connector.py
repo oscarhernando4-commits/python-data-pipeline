@@ -675,15 +675,19 @@ def get_real_futures_usdt_balance():
 
 def get_symbol_price(symbol, is_futures=False):
     """
-    Ultra-resilient live price fetcher with multiple fallback mirrors and proxy backup.
+    Ultra-resilient live price fetcher querying Futures (fapi) when is_futures=True
+    and Spot mirrors otherwise, preventing Spot/Futures basis divergence.
     """
-    endpoints = [
+    endpoints = []
+    if is_futures:
+        endpoints.append(f"{FAPI_URL}/fapi/v1/ticker/price?symbol={symbol}")
+    endpoints.extend([
         f"https://data-api.binance.vision/api/v3/ticker/price?symbol={symbol}",
         f"https://api1.binance.com/api/v3/ticker/price?symbol={symbol}",
         f"https://api2.binance.com/api/v3/ticker/price?symbol={symbol}",
         f"https://api3.binance.com/api/v3/ticker/price?symbol={symbol}",
         f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}"
-    ]
+    ])
     
     for url in endpoints:
         try:
@@ -731,18 +735,21 @@ def get_recent_kline_high(symbol, limit=5, start_time_ms=None):
             
     return 0.0
 
-def get_klines(symbol: str, interval: str = "5m", limit: int = 3) -> list:
+def get_klines(symbol: str, interval: str = "5m", limit: int = 3, is_futures: bool = False) -> list:
     """
-    Fetches raw OHLCV kline data from Binance public mirrors.
+    Fetches raw OHLCV kline data from Binance public mirrors (Futures fapi first when is_futures=True).
     Returns list of klines: [open_time, open, high, low, close, volume, ...]
-    Used by the BTC Pre-Entry Guard and Circuit Breaker.
+    Used by the BTC Pre-Entry Guard, Futures Heartbeat, and Circuit Breaker.
     """
-    mirrors = [
+    mirrors = []
+    if is_futures:
+        mirrors.append(f"{FAPI_URL}/fapi/v1/klines")
+    mirrors.extend([
         "https://data-api.binance.vision/api/v3/klines",
         "https://api1.binance.com/api/v3/klines",
         "https://api2.binance.com/api/v3/klines",
         "https://api.binance.com/api/v3/klines",
-    ]
+    ])
     params = {"symbol": symbol, "interval": interval, "limit": limit}
     for url in mirrors:
         try:
@@ -1177,10 +1184,29 @@ def _get_futures_exchange_info():
     return sym_map
 
 
+def is_futures_symbol_tradable(symbol: str) -> bool:
+    """Return True if symbol exists and is TRADING on Binance USD-M Futures."""
+    try:
+        sym_map = _get_futures_exchange_info()
+        info = sym_map.get(symbol)
+        return bool(info and info.get("status") == "TRADING")
+    except Exception:
+        return True  # Non-blocking fallback; pre-flight in execute handles rejections
+
+
 def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1.8, tp_pct=3.2):
     """Open an isolated Futures SHORT position with ATR-scaled exchange safety SL/TP."""
     clean_collateral = int(float(usdt_amount) * 0.98 * 100) / 100.0
     lev = max(1, min(3, int(leverage or 2)))
+
+    # Pre-check Futures tradability BEFORE transferring USDT from Spot to Futures
+    try:
+        sym_map = _get_futures_exchange_info()
+        sym_info = sym_map.get(symbol)
+        if not sym_info or sym_info.get("status") != "TRADING":
+            return {"error": f"{symbol} not tradable on Binance Futures"}
+    except Exception as e:
+        return {"error": f"Failed to verify Futures listing for {symbol}: {e}"}
 
     # 0. Ensure collateral is in Futures wallet (Auto-transfer from Spot)
     tr_res = None
@@ -1214,11 +1240,6 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
         price = float(price_res.get("price", 0.0))
         if price <= 0:
             return {"error": f"Invalid Futures price for {symbol}"}
-
-        sym_map = _get_futures_exchange_info()
-        sym_info = sym_map.get(symbol)
-        if not sym_info or sym_info.get("status") != "TRADING":
-            return {"error": f"{symbol} not tradable on Binance Futures"}
 
         qty_precision = int(sym_info.get("quantityPrecision", 3))
         min_notional = 5.0
@@ -1408,10 +1429,10 @@ def quick_position_heartbeat():
 
         entry_time_ms = pos.get("entry_time_ms", 0)
         if is_short:
-            # For SHORT, best favorable price is the lowest price since entry
+            # For SHORT, best favorable price is the lowest Futures price since entry
             kline_extremum = entry
             try:
-                kl_1m = get_klines(sym, "1m", 5)
+                kl_1m = get_klines(sym, "1m", 5, is_futures=True)
                 if kl_1m:
                     lo_list = [float(k[3]) for k in kl_1m if int(k[0]) >= entry_time_ms - 60000]
                     if lo_list:
@@ -1433,7 +1454,8 @@ def quick_position_heartbeat():
         setup_name = pos.get("setup", "BEAR_SHORT" if is_short else "RS_BREAK")
         sl_override = pos.get("initial_sl_pct")
         tp_override = pos.get("target_tp_pct")
-        max_hold_h = float(pos.get("max_hold_hours", 20.0 if setup_name == "DECOUPLED_LEADER" else 24.0))
+        default_hold_h = 12.0 if setup_name == "BEAR_SHORT" else (20.0 if setup_name == "DECOUPLED_LEADER" else 24.0)
+        max_hold_h = float(pos.get("max_hold_hours", default_hold_h))
 
         import time as _t
         now_ms = _t.time() * 1000.0
@@ -1584,7 +1606,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
 
     # ═══ PROTECCIÓN: Solo 1 trade real por ciclo de pipeline ═══
     # Evita que múltiples candidatos abran posiciones en paralelo en el mismo ciclo
-    if best_symbol and not is_bearish:
+    if best_symbol:
         if _trade_executed_this_cycle:
             print(f"🔒 [1 TRADE/CICLO] Ya se ejecutó 1 trade real este ciclo. {best_symbol} queda en cola para el próximo ciclo.")
             return
@@ -1950,19 +1972,17 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             elif daily_pnl < -0.30:
                 print(f"⚠️ [ALERTA DIARIA] Pérdida acumulada hoy ({today_str} UTC): ${daily_pnl:.3f}. Cerca del límite diario. Modo ultra-selectivo activado.")
 
-            # 🏆 CANDADO DE META DIARIA CUMPLIDA (≥ +1.0% NETO LIBRE DE COMISIONES)
+            # 🎯 META DIARIA ≥ +1.0% COMO HITO SCOREBOARD (NO BLOQUEAR CONTINUACIÓN A+ VALIDADA)
             _cur_bal = state.get("current_balance_usd", 12.0)
             _target_goal_usd = round(_cur_bal * 0.01, 4)  # 1% del balance
             if daily_pnl >= _target_goal_usd and daily_pnl > 0.0001:
-                print(f"🏆 [META DIARIA CUMPLIDA] PnL hoy ({state.get('_daily_pnl_date', today_str)} UTC): +${daily_pnl:.4f} USD >= +${_target_goal_usd:.4f} USD (≥ +1.0% neto libre de comisiones).")
-                print(f"   Ganancia diaria blindada. Capital protegido hasta las 00:00:00 UTC.")
-                return
+                print(f"🏆 [META DIARIA ≥1% SUPERADA] PnL hoy ({state.get('_daily_pnl_date', today_str)} UTC): +${daily_pnl:.4f} USD >= +${_target_goal_usd:.4f} USD. Continuando solo con señales A+ validadas.")
 
             # 🛑 LÍMITE MÁXIMO DE TRADES DIARIOS ADAPTATIVO:
-            # · Día ganador (PnL > 0): hasta 6 trades — el sistema está demostrando precisión ese día.
+            # · Día ganador (PnL > 0): hasta 8 trades — permitir capitalizar continuaciones A+ sin apagar el bot.
             # · Día neutral o en rojo (PnL <= 0): máximo 4 trades — modo francotirador para proteger capital.
             _daily_trades = state.get("daily_wins", 0) + state.get("daily_losses", 0)
-            _max_daily_trades = 6 if daily_pnl > 0 else 4
+            _max_daily_trades = 8 if daily_pnl > 0 else 4
             if _daily_trades >= _max_daily_trades:
                 print(f"🛑 [LÍMITE TRADES DIARIOS] Ya se ejecutaron {_daily_trades}/{_max_daily_trades} trades hoy ({today_str} UTC) (PnL: ${daily_pnl:+.4f}). {'Día ganador → máx 6 trades.' if daily_pnl > 0 else 'Día en rojo → máx 4 trades (modo conservador).'}")
                 return

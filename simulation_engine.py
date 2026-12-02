@@ -22,63 +22,63 @@ MEMORY_FILE = os.path.join(os.path.dirname(__file__), "trade_memory.json")
 GENETIC_GROUPS = [
     {
         "group_id": 0,
-        "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
+        "group_name": "💎 QUANT CONSERVADOR (SL-1.8, Hold 12h)",
         "count": 20,
-        "min_score": 90,
-        "min_fii": 70,
-        "sl_pct": -1.40,
-        "phase2_pct": 1.15,
-        "phase3_pct": 1.60,
-        "max_hold_min": 360,
-        "description": "Máxima precisión — solo entradas con certeza casi total"
+        "min_score": 88,
+        "min_fii": 55,
+        "sl_pct": -1.80,
+        "phase2_pct": 1.35,
+        "phase3_pct": 3.20,
+        "max_hold_min": 720,
+        "description": "Entradas QuantEdge de máxima puntuación con corte temporal de 12h"
     },
     {
         "group_id": 1,
-        "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+        "group_name": "🎯 QUANT ESTÁNDAR (SL-2.1, Hold 12h)",
         "count": 20,
         "min_score": 85,
-        "min_fii": 60,
-        "sl_pct": -1.40,
-        "phase2_pct": 1.15,
-        "phase3_pct": 1.60,
-        "max_hold_min": 360,
-        "description": "Configuración de alta probabilidad"
+        "min_fii": 50,
+        "sl_pct": -2.10,
+        "phase2_pct": 1.50,
+        "phase3_pct": 3.80,
+        "max_hold_min": 720,
+        "description": "Parámetros base validados Dual-Regime 12h"
     },
     {
         "group_id": 2,
-        "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+        "group_name": "⚡ QUANT RÁPIDO (SL-1.6, Hold 10h)",
         "count": 20,
-        "min_score": 75,
+        "min_score": 85,
         "min_fii": 50,
-        "sl_pct": -1.20,
-        "phase2_pct": 0.85,
-        "phase3_pct": 1.30,
-        "max_hold_min": 180,
-        "description": "Más trades, menos espera — para mercados muy activos"
+        "sl_pct": -1.60,
+        "phase2_pct": 1.25,
+        "phase3_pct": 2.80,
+        "max_hold_min": 600,
+        "description": "Rotación ágil para evitar estancamiento lateral"
     },
     {
         "group_id": 3,
-        "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+        "group_name": "🐢 QUANT PACIENCIA (SL-2.5, Hold 18h)",
         "count": 20,
         "min_score": 85,
-        "min_fii": 60,
-        "sl_pct": -1.50,
-        "phase2_pct": 1.50,
-        "phase3_pct": 2.50,
-        "max_hold_min": 720,
-        "description": "Metas más altas con mayor paciencia temporal"
+        "min_fii": 50,
+        "sl_pct": -2.50,
+        "phase2_pct": 1.65,
+        "phase3_pct": 5.00,
+        "max_hold_min": 1080,
+        "description": "Objetivos ampliados en tendencias sostenidas"
     },
     {
         "group_id": 4,
-        "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+        "group_name": "🧬 QUANT HÍBRIDO (SL-2.0, Hold 14h)",
         "count": 20,
-        "min_score": 80,
-        "min_fii": 55,
-        "sl_pct": -1.40,
-        "phase2_pct": 1.15,
-        "phase3_pct": 1.80,
-        "max_hold_min": 480,
-        "description": "Balance entre precisión y frecuencia"
+        "min_score": 86,
+        "min_fii": 50,
+        "sl_pct": -2.00,
+        "phase2_pct": 1.40,
+        "phase3_pct": 4.20,
+        "max_hold_min": 840,
+        "description": "Balance adaptativo entre captura y rotación"
     }
 ]
 
@@ -130,7 +130,7 @@ def _init_fresh_matrix():
             })
 
     matrix = {
-        "version": "QE_4.0",
+        "version": "QE_4.1",
         "total_fund_usd": 10000.0,
         "current_total_usd": 10000.0,
         "net_pnl_usd": 0.0,
@@ -163,9 +163,9 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
 
     # Verificar si necesitamos re-inicializar (estructura antigua, grupos colapsados o inflación heredada irreal >$250k)
     _needs_reinit = False
-    if matrix.get("version") != "QE_4.0" or float(matrix.get("current_total_usd", 0.0) or 0.0) > 250000.0:
+    if matrix.get("version") != "QE_4.1" or float(matrix.get("current_total_usd", 0.0) or 0.0) > 250000.0:
         _needs_reinit = True
-        print("🧬 [SIM ENGINE] Alineando matriz simulada a QE_4.0 ($10,000 USD base realista)...")
+        print("🧬 [SIM ENGINE] Actualizando matriz simulada a QE_4.1 (100% señales QuantEdge, $10,000 base)...")
     elif accounts and "group_id" not in accounts[0]:
         _needs_reinit = True
         print("🧬 [SIM ENGINE] Detectada matriz sin group_id. Re-inicializando con 5 grupos genéticos...")
@@ -424,10 +424,9 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
 
 
 def _extract_candidates(symbol_analysis_map: dict, macro_regime: str = "TRANSITION", valid_quant_cands: dict = None) -> list:
-    """Extrae candidatos válidos alineados al Dual-Regime (LONG en BULL/TRANSITION, SHORT/hedge en BEAR_CRASH)."""
+    """Extrae exclusivamente candidatos validados por quant_edge_engine (elimina ruido no-cuántico)."""
     candidates = []
     valid_q = valid_quant_cands or {}
-    # 1. Priorizar señales validadas de quant_edge_engine (RS_BREAK, DECOUPLED_LEADER, EARLY_RECOVERY, BEAR_SHORT)
     for sym, qe in valid_q.items():
         if not isinstance(qe, dict) or not qe.get("price"):
             continue
@@ -440,52 +439,13 @@ def _extract_candidates(symbol_analysis_map: dict, macro_regime: str = "TRANSITI
             "atr_pct": qe.get("atr_pct", 1.0),
             "score": int(qe.get("score", 88)),
             "price": float(qe["price"]),
-            "fii": mtf.get("fii_score", 65),
+            "fii": max(55, mtf.get("fii_score", 65)),
             "vol_surge_1m": max(1.0, float(mtf.get("vol_surge_1m", 1.0))),
             "obv": "DISTRIBUTING" if qe.get("side") == "SHORT" else "ACCUMULATING",
             "rsi_15m": mtf.get("rsi_15m", 50),
             "range_1m": mtf.get("range_position_1m", 0.5) * 100,
             "range_15m": mtf.get("range_position_15m", 0.5) * 100,
         })
-
-    # 2. Nunca abrir LONGs genéricos en BEAR_CRASH si no hay setup cuantitativo
-    if macro_regime == "BEAR_CRASH":
-        candidates.sort(key=lambda c: c["score"] + c["fii"] * 0.5, reverse=True)
-        return candidates
-
-    seen_syms = {c["symbol"] for c in candidates}
-    for sym, data in symbol_analysis_map.items():
-        if sym in seen_syms:
-            continue
-        try:
-            score = data.get("score", 0)
-            price = data.get("price", 0)
-            tech = data.get("tech", {})
-            mtf = tech.get("mtf_analysis", {})
-            fii = mtf.get("fii_score", 0)
-            vol1m = mtf.get("vol_surge_1m", 0)
-            obv = mtf.get("obv_trend", "NEUTRAL")
-            rsi15 = mtf.get("rsi_15m", 50)
-            r1m = mtf.get("range_position_1m", 0.5) * 100
-            r15m = mtf.get("range_position_15m", 0.5) * 100
-
-            if price and price > 0 and score >= 75 and fii >= 55 and obv != "DISTRIBUTING":
-                candidates.append({
-                    "symbol": sym,
-                    "side": "LONG",
-                    "setup": "RS_BREAK",
-                    "atr_pct": float(mtf.get("atr_pct_15m", 1.0) or 1.0),
-                    "score": score,
-                    "price": price,
-                    "fii": fii,
-                    "vol_surge_1m": vol1m,
-                    "obv": obv,
-                    "rsi_15m": rsi15,
-                    "range_1m": r1m,
-                    "range_15m": r15m,
-                })
-        except Exception:
-            pass
 
     candidates.sort(key=lambda c: c["score"] + c["fii"] * 0.5, reverse=True)
     return candidates

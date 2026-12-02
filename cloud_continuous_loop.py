@@ -1,8 +1,7 @@
 """
 Continuous 4-Hour Cloud Quant Trading Loop (Live Production Edition)
-- Real-Money Spot Engine with Double Bottom & Bullish RSI Divergence Detection.
-- 10D Fractal Matrix (1M<=35%, 5M<=38%, 15M<=42%, 1H<=50%, 1D<=55%).
-- 3-Phase Pure Trailing Architecture (F1: SL -4% Unlimited, F2: +1% Fixed, F3: >=1.6% Dynamic).
+- Dual-Regime QuantEdge Engine (Spot LONG + Futures 2x SHORT).
+- Clean wall-clock deadline (225m cloud budget) for zero-overlap runner handoffs.
 - High-frequency 1-second Micro-Heartbeat for real-money positions.
 """
 
@@ -119,13 +118,13 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
             import os
             _env = os.environ.copy()
             _env["GIT_TERMINAL_PROMPT"] = "0"
-            subprocess.run(["git", "pull", "--rebase"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, env=_env)
+            subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8, env=_env)
         except Exception:
             pass
 
     def _async_git_push():
         try:
-            run_git_push_sync(1, 1)
+            run_git_push_sync(1, 1, force=True)
         except Exception:
             pass
 
@@ -215,10 +214,9 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
             print(f"⚠️ Nota en Heartbeat Guardian: {e}", flush=True)
             time.sleep(1.0)
 
-def run_git_push_sync(cycle_num: int, total_cycles: int = 240):
-    # Sincronización a git periódica cada 5 ciclos (10 minutos), o en ciclo 1 o final
-    # Elimina el sobrecosto de sincronizar cada 120 segundos sin cambios reales
-    if cycle_num % 5 != 0 and cycle_num != total_cycles and cycle_num != 1:
+def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = False):
+    # Sincronización a git periódica cada 5 ciclos (10 minutos), en ciclo 1/final o force=True
+    if not force and cycle_num % 5 != 0 and cycle_num != total_cycles and cycle_num != 1:
         return
 
     try:
@@ -304,8 +302,10 @@ def main():
     import data_fetcher
     import pipeline_processor
 
+    job_start_ts = time.time()
+    job_deadline_ts = job_start_ts + (13500.0 if is_cloud_env else 86400.0)  # 225 min cloud budget (<240m cron & <270m hard timeout)
     cycle = 0
-    while cycle < total_cycles:
+    while cycle < total_cycles and time.time() < job_deadline_ts:
         # Fast pull from origin main so any pushed code updates apply immediately
         try:
             subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], capture_output=True, text=True, timeout=8)
@@ -355,9 +355,13 @@ def main():
             pass
 
         if has_active_real_pos:
-            # Monitoreo exclusivo segundo a segundo sin interrupción de ciclos hasta la salida
-            run_focused_position_guardian()
-            run_git_push_sync(cycle, total_cycles)
+            # Monitoreo exclusivo segundo a segundo sin interrupción hasta salida o relevo limpio 4H
+            rem_budget = max(60, int(job_deadline_ts - time.time()))
+            run_focused_position_guardian(max_duration_secs=rem_budget)
+            run_git_push_sync(cycle, total_cycles, force=True)
+            if time.time() >= job_deadline_ts:
+                print("\n⏳ [RELEVO LIMPIO 4H] Presupuesto de sesión alcanzado en modo Guardián. Entregando relevo sin perder custodia.", flush=True)
+                break
             # Tras la salida y liberación de capital a USDT, continuar de inmediato al radar
             continue
 
@@ -368,7 +372,7 @@ def main():
         print(f"🔄 CICLO [{cycle}/{total_cycles}] - ESCANEO Y OPERACIÓN CUÁNTICA EN VIVO", flush=True)
         print(f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", flush=True)
 
-        # 🎯 HUD META DIARIA OBLIGATORIA (≥ 1.0% DIARIO - REINICIO AUTOMÁTICO 00:00 UTC)
+        # 🎯 HUD META DIARIA (≥ 1.0% DIARIO SCOREBOARD — CONTINUA OPERANDO SEÑALES A+)
         try:
             from datetime import timezone as _tz_hud
             _utc_now = datetime.now(_tz_hud.utc)
@@ -380,7 +384,7 @@ def main():
             _target_usd = round(_bal_hud * 0.01, 4)
             _pct_done = (_daily_pnl_hud / _target_usd * 100.0) if _target_usd > 0 else 0.0
             if _daily_pnl_hud >= _target_usd and _daily_pnl_hud > 0.0001:
-                _status_str = f"🏆 META CUMPLIDA (+{_daily_pnl_hud:+.4f} USD >= ${_target_usd:.4f} USD)"
+                _status_str = f"🏆 META ≥1% SUPERADA (+{_daily_pnl_hud:+.4f} USD >= ${_target_usd:.4f} USD) [Continuación A+]"
             else:
                 _rem = max(0.0, _target_usd - _daily_pnl_hud)
                 _status_str = f"EN CAMINO ({_pct_done:.1f}% | Faltan ${_rem:.4f} USD para el 1.0%) [Modo Francotirador]"
@@ -410,13 +414,14 @@ def main():
         run_git_push_sync(cycle, total_cycles)
         
         # Step 4: Sleep until next clock boundary with 1s radar heartbeat
-        if cycle < total_cycles:
-            sleep_secs = sleep_until_next_boundary(sleep_interval_secs)
+        if cycle < total_cycles and time.time() < job_deadline_ts:
+            sleep_secs = min(sleep_until_next_boundary(sleep_interval_secs), max(5, int(job_deadline_ts - time.time())))
             target_time = datetime.fromtimestamp(time.time() + sleep_secs).strftime("%H:%M:%S")
             print(f"⏳ [Ciclo {cycle}] Completado. Esperando {sleep_secs}s hasta la marca en punto ({target_time}) para el Ciclo {cycle+1}...", flush=True)
             sleep_with_micro_heartbeat(sleep_secs)
 
-    print(f"\n🏁 [RUNNER CONTINUO FINALIZADO] Se completaron los {total_cycles} ciclos (4 horas).", flush=True)
+    run_git_push_sync(cycle, total_cycles, force=True)
+    print(f"\n🏁 [RUNNER CONTINUO FINALIZADO] Se completaron {cycle}/{total_cycles} ciclos ({(time.time()-job_start_ts)/60:.1f}m).", flush=True)
     print("El siguiente disparador o cron tomará el relevo automáticamente.", flush=True)
 
     # 📊 MEJORA 6 — DAILY RECAP: Resumen completo al final de cada run de 4 horas
