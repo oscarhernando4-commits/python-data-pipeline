@@ -4,7 +4,7 @@
     "wins": 172,
     "losses": 125,
     "win_rate_pct": 57.91,
-    "total_pnl_usd": -2.5328
+    "total_pnl_usd": -3.2193
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 149.82,
       "result": "WIN",
       "pnl_pct": 0.7865,
-      "pnl_usd": 0.7192,
-      "exit_reason": "Trailing Floor +1.14% (Cima +1.89%, Actual +0.94%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 182.1,
-      "notes": "Trailing Floor +1.14% (Cima +1.89%, Actual +0.94%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 13:56:30",
-      "timestamp_ms": 1796219790228,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "QNTUSDT",
-      "side": "LONG",
-      "entry_price": 148.43,
-      "exit_price": 149.82,
-      "result": "WIN",
-      "pnl_pct": 0.7865,
       "pnl_usd": 0.7243,
       "exit_reason": "Trailing Floor +1.14% (Cima +1.89%, Actual +0.94%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 70,
       "hold_min": 360.1,
       "notes": "Time-Stop 6h (Actual -0.46%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 14:22:32",
+      "timestamp_ms": 1796221352080,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "DOGEUSDT",
+      "side": "LONG",
+      "entry_price": 0.05899,
+      "exit_price": 0.0591,
+      "result": "WIN",
+      "pnl_pct": 0.0365,
+      "pnl_usd": 0.0327,
+      "exit_reason": "Time-Stop 3h (Actual +0.19%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 180.1,
+      "notes": "Time-Stop 3h (Actual +0.19%)",
       "context": {}
     }
   ],
