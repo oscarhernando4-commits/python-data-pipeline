@@ -4,7 +4,7 @@
     "wins": 173,
     "losses": 124,
     "win_rate_pct": 58.25,
-    "total_pnl_usd": -11.5709
+    "total_pnl_usd": -10.1442
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6464,26 +6464,6 @@
     {
       "timestamp": "2026-12-02 10:50:27",
       "timestamp_ms": 1796208627356,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "CRVUSDT",
-      "side": "LONG",
-      "entry_price": 0.1741,
-      "exit_price": 0.1714,
-      "result": "LOSS",
-      "pnl_pct": -1.7008,
-      "pnl_usd": -1.672,
-      "exit_reason": "Stop Loss ATR -1.40% (Actual -1.55%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 122.0,
-      "notes": "Stop Loss ATR -1.40% (Actual -1.55%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 10:50:27",
-      "timestamp_ms": 1796208627356,
       "account_id": "SIM-G2",
       "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
       "symbol": "CRVUSDT",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 180.1,
       "notes": "Time-Stop 3h (Actual +0.41%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 13:14:29",
+      "timestamp_ms": 1796217269177,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "ASTERUSDT",
+      "side": "LONG",
+      "entry_price": 0.4805,
+      "exit_price": 0.48,
+      "result": "LOSS",
+      "pnl_pct": -0.2541,
+      "pnl_usd": -0.2453,
+      "exit_reason": "Time-Stop 8h (Actual -0.10%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 480.1,
+      "notes": "Time-Stop 8h (Actual -0.10%)",
       "context": {}
     }
   ],
