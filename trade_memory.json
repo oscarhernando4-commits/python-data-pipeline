@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 187,
-    "losses": 110,
-    "win_rate_pct": 62.96,
-    "total_pnl_usd": 23.3717
+    "wins": 186,
+    "losses": 111,
+    "win_rate_pct": 62.63,
+    "total_pnl_usd": 20.3782
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6464,26 +6464,6 @@
     {
       "timestamp": "2026-12-02 04:44:25",
       "timestamp_ms": 1796186665967,
-      "account_id": "SIM-G1",
-      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
-      "symbol": "BCHUSDT",
-      "side": "LONG",
-      "entry_price": 211.7,
-      "exit_price": 215.0,
-      "result": "WIN",
-      "pnl_pct": 1.4088,
-      "pnl_usd": 1.3592,
-      "exit_reason": "Time-Stop 6h (Actual +1.56%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 360.1,
-      "notes": "Time-Stop 6h (Actual +1.56%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 04:44:25",
-      "timestamp_ms": 1796186665967,
       "account_id": "SIM-G2",
       "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
       "symbol": "ETHUSDT",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 239.9,
       "notes": "Trailing Floor +1.69% (Cima +2.44%, Actual +1.57%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 05:50:25",
+      "timestamp_ms": 1796190625986,
+      "account_id": "SIM-G3",
+      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
+      "symbol": "ZROUSDT",
+      "side": "LONG",
+      "entry_price": 1.103,
+      "exit_price": 1.085,
+      "result": "LOSS",
+      "pnl_pct": -1.7819,
+      "pnl_usd": -1.6343,
+      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.63%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 422.1,
+      "notes": "Stop Loss ATR -1.50% (Actual -1.63%)",
       "context": {}
     }
   ],
