@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 163,
-    "losses": 134,
-    "win_rate_pct": 54.88,
-    "total_pnl_usd": -26.3639
+    "wins": 164,
+    "losses": 133,
+    "win_rate_pct": 55.22,
+    "total_pnl_usd": -24.3728
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 0.172,
       "result": "LOSS",
       "pnl_pct": -1.2426,
-      "pnl_usd": -1.1365,
-      "exit_reason": "Time-Stop 6h (Actual -1.09%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 360.0,
-      "notes": "Time-Stop 6h (Actual -1.09%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 10:42:26",
-      "timestamp_ms": 1796208146918,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "CRVUSDT",
-      "side": "LONG",
-      "entry_price": 0.1739,
-      "exit_price": 0.172,
-      "result": "LOSS",
-      "pnl_pct": -1.2426,
       "pnl_usd": -1.1505,
       "exit_reason": "Time-Stop 6h (Actual -1.09%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 360.0,
       "notes": "Time-Stop 6h (Actual +0.58%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 12:06:29",
+      "timestamp_ms": 1796213189811,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "QNTUSDT",
+      "side": "LONG",
+      "entry_price": 148.26,
+      "exit_price": 149.81,
+      "result": "WIN",
+      "pnl_pct": 0.8955,
+      "pnl_usd": 0.8546,
+      "exit_reason": "Trailing Floor +1.13% (Cima +1.88%, Actual +1.05%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 100.0,
+      "notes": "Trailing Floor +1.13% (Cima +1.88%, Actual +1.05%)",
       "context": {}
     }
   ],
