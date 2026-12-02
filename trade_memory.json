@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 172,
-    "losses": 125,
-    "win_rate_pct": 57.91,
-    "total_pnl_usd": 5.7612
+    "wins": 173,
+    "losses": 124,
+    "win_rate_pct": 58.25,
+    "total_pnl_usd": 8.0733
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 0.4814,
       "result": "LOSS",
       "pnl_pct": -0.4193,
-      "pnl_usd": -0.3985,
-      "exit_reason": "Time-Stop 6h (Actual -0.27%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 360.0,
-      "notes": "Time-Stop 6h (Actual -0.27%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 01:00:36",
-      "timestamp_ms": 1796173236143,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "ASTERUSDT",
-      "side": "LONG",
-      "entry_price": 0.4827,
-      "exit_price": 0.4814,
-      "result": "LOSS",
-      "pnl_pct": -0.4193,
       "pnl_usd": -0.4014,
       "exit_reason": "Time-Stop 6h (Actual -0.27%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 55,
       "hold_min": 242.1,
       "notes": "Take Profit ATR +2.20% (Actual +2.30%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 02:44:27",
+      "timestamp_ms": 1796179467980,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ZROUSDT",
+      "side": "LONG",
+      "entry_price": 1.087,
+      "exit_price": 1.111,
+      "result": "WIN",
+      "pnl_pct": 2.0579,
+      "pnl_usd": 1.9136,
+      "exit_reason": "Take Profit ATR +2.20% (Actual +2.21%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 62.0,
+      "notes": "Take Profit ATR +2.20% (Actual +2.21%)",
       "context": {}
     }
   ],
