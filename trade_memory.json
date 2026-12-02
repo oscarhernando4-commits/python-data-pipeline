@@ -4,7 +4,7 @@
     "wins": 188,
     "losses": 109,
     "win_rate_pct": 63.3,
-    "total_pnl_usd": 20.0456
+    "total_pnl_usd": 20.2958
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 0.04966,
       "result": "WIN",
       "pnl_pct": 0.8876,
-      "pnl_usd": 0.8444,
-      "exit_reason": "Time-Stop 6h (Actual +1.04%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 360.1,
-      "notes": "Time-Stop 6h (Actual +1.04%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 04:44:25",
-      "timestamp_ms": 1796186665967,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "PYTHUSDT",
-      "side": "LONG",
-      "entry_price": 0.04915,
-      "exit_price": 0.04966,
-      "result": "WIN",
-      "pnl_pct": 0.8876,
       "pnl_usd": 0.8189,
       "exit_reason": "Time-Stop 6h (Actual +1.04%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 106.0,
       "notes": "Trailing Floor +1.09% (Cima +1.84%, Actual +1.08%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 05:26:24",
+      "timestamp_ms": 1796189184878,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "FLOKIUSDT",
+      "side": "LONG",
+      "entry_price": 1.628e-05,
+      "exit_price": 1.649e-05,
+      "result": "WIN",
+      "pnl_pct": 1.1399,
+      "pnl_usd": 1.0946,
+      "exit_reason": "Time-Stop 6h (Actual +1.29%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 360.0,
+      "notes": "Time-Stop 6h (Actual +1.29%)",
       "context": {}
     }
   ],
