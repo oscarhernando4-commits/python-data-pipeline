@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 178,
-    "losses": 119,
-    "win_rate_pct": 59.93,
-    "total_pnl_usd": 19.3639
+    "wins": 179,
+    "losses": 118,
+    "win_rate_pct": 60.27,
+    "total_pnl_usd": 21.4942
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 0.1719,
       "result": "LOSS",
       "pnl_pct": -1.4136,
-      "pnl_usd": -1.4136,
-      "exit_reason": "Stop Loss ATR -1.20% (Actual -1.26%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 156.0,
-      "notes": "Stop Loss ATR -1.20% (Actual -1.26%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 07:22:25",
-      "timestamp_ms": 1796196145209,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "CRVUSDT",
-      "side": "LONG",
-      "entry_price": 0.1741,
-      "exit_price": 0.1719,
-      "result": "LOSS",
-      "pnl_pct": -1.4136,
       "pnl_usd": -1.296,
       "exit_reason": "Stop Loss ATR -1.20% (Actual -1.26%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 182.0,
       "notes": "Time-Stop 3h (Actual +0.34%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 08:28:26",
+      "timestamp_ms": 1796200106303,
+      "account_id": "SIM-G4",
+      "group_name": "🧬 ADAPTATIVO HÍBRIDO (Score≥80, FII≥55)",
+      "symbol": "ONDOUSDT",
+      "side": "LONG",
+      "entry_price": 0.28,
+      "exit_price": 0.2826,
+      "result": "WIN",
+      "pnl_pct": 0.7786,
+      "pnl_usd": 0.7167,
+      "exit_reason": "Time-Stop 8h (Actual +0.93%)",
+      "source": "SIMULATION",
+      "min_score": 80,
+      "min_fii": 55,
+      "hold_min": 482.0,
+      "notes": "Time-Stop 8h (Actual +0.93%)",
       "context": {}
     }
   ],
