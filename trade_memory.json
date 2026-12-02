@@ -4,7 +4,7 @@
     "wins": 180,
     "losses": 117,
     "win_rate_pct": 60.61,
-    "total_pnl_usd": 2.9087
+    "total_pnl_usd": 1.4013
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6472,26 +6472,6 @@
       "exit_price": 0.4679,
       "result": "WIN",
       "pnl_pct": 2.0562,
-      "pnl_usd": 1.9006,
-      "exit_reason": "Take Profit ATR +2.20% (Actual +2.21%)",
-      "source": "SIMULATION",
-      "min_score": 90,
-      "min_fii": 70,
-      "hold_min": 204.0,
-      "notes": "Take Profit ATR +2.20% (Actual +2.21%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-02 08:10:25",
-      "timestamp_ms": 1796199025649,
-      "account_id": "SIM-G0",
-      "group_name": "💎 ÉLITE ESTRICTO (Score≥90, FII≥70)",
-      "symbol": "ETHFIUSDT",
-      "side": "LONG",
-      "entry_price": 0.4578,
-      "exit_price": 0.4679,
-      "result": "WIN",
-      "pnl_pct": 2.0562,
       "pnl_usd": 1.9143,
       "exit_reason": "Take Profit ATR +2.20% (Actual +2.21%)",
       "source": "SIMULATION",
@@ -7059,6 +7039,26 @@
       "min_fii": 60,
       "hold_min": 361.9,
       "notes": "Time-Stop 6h (Actual +0.50%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 09:28:25",
+      "timestamp_ms": 1796203705528,
+      "account_id": "SIM-G1",
+      "group_name": "🎯 FRANCOTIRADOR (Score≥85, FII≥60)",
+      "symbol": "CRVUSDT",
+      "side": "LONG",
+      "entry_price": 0.1717,
+      "exit_price": 0.1727,
+      "result": "WIN",
+      "pnl_pct": 0.4324,
+      "pnl_usd": 0.3932,
+      "exit_reason": "Time-Stop 6h (Actual +0.58%)",
+      "source": "SIMULATION",
+      "min_score": 85,
+      "min_fii": 60,
+      "hold_min": 361.9,
+      "notes": "Time-Stop 6h (Actual +0.58%)",
       "context": {}
     }
   ],
