@@ -4,7 +4,7 @@
     "wins": 160,
     "losses": 137,
     "win_rate_pct": 53.87,
-    "total_pnl_usd": -39.7676
+    "total_pnl_usd": -39.5463
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6466,26 +6466,6 @@
       "timestamp_ms": 1796165062681,
       "account_id": "SIM-G3",
       "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
-      "symbol": "OPUSDT",
-      "side": "LONG",
-      "entry_price": 0.0729,
-      "exit_price": 0.0718,
-      "result": "LOSS",
-      "pnl_pct": -1.6589,
-      "pnl_usd": -1.5548,
-      "exit_reason": "Stop Loss ATR -1.50% (Actual -1.51%)",
-      "source": "SIMULATION",
-      "min_score": 85,
-      "min_fii": 60,
-      "hold_min": 28.0,
-      "notes": "Stop Loss ATR -1.50% (Actual -1.51%)",
-      "context": {}
-    },
-    {
-      "timestamp": "2026-12-01 22:44:22",
-      "timestamp_ms": 1796165062681,
-      "account_id": "SIM-G3",
-      "group_name": "🐢 PACIENCIA TOTAL (Score≥85, FII≥60, Hold Max 720min)",
       "symbol": "ONDOUSDT",
       "side": "LONG",
       "entry_price": 0.2837,
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 180.1,
       "notes": "Time-Stop 3h (Actual -0.91%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 01:26:27",
+      "timestamp_ms": 1796174787448,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "ZROUSDT",
+      "side": "LONG",
+      "entry_price": 1.105,
+      "exit_price": 1.091,
+      "result": "LOSS",
+      "pnl_pct": -1.417,
+      "pnl_usd": -1.3335,
+      "exit_reason": "Stop Loss ATR -1.20% (Actual -1.27%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 156.1,
+      "notes": "Stop Loss ATR -1.20% (Actual -1.27%)",
       "context": {}
     }
   ],
