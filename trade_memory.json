@@ -1,10 +1,10 @@
 {
   "stats": {
     "total_trades": 297,
-    "wins": 173,
-    "losses": 124,
-    "win_rate_pct": 58.25,
-    "total_pnl_usd": -16.1566
+    "wins": 172,
+    "losses": 125,
+    "win_rate_pct": 57.91,
+    "total_pnl_usd": -18.3038
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -6462,26 +6462,6 @@
       }
     },
     {
-      "timestamp": "2026-12-02 08:50:26",
-      "timestamp_ms": 1796201426771,
-      "account_id": "SIM-G2",
-      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
-      "symbol": "JUPUSDT",
-      "side": "LONG",
-      "entry_price": 0.2405,
-      "exit_price": 0.2431,
-      "result": "WIN",
-      "pnl_pct": 0.9311,
-      "pnl_usd": 0.8383,
-      "exit_reason": "Trailing Floor +1.16% (Cima +1.91%, Actual +1.08%)",
-      "source": "SIMULATION",
-      "min_score": 75,
-      "min_fii": 50,
-      "hold_min": 132.0,
-      "notes": "Trailing Floor +1.16% (Cima +1.91%, Actual +1.08%)",
-      "context": {}
-    },
-    {
       "timestamp": "2026-12-02 08:52:26",
       "timestamp_ms": 1796201546833,
       "account_id": "SIM-G3",
@@ -7059,6 +7039,26 @@
       "min_fii": 50,
       "hold_min": 136.0,
       "notes": "Stop Loss ATR -1.20% (Actual -1.24%)",
+      "context": {}
+    },
+    {
+      "timestamp": "2026-12-02 09:54:26",
+      "timestamp_ms": 1796205266895,
+      "account_id": "SIM-G2",
+      "group_name": "⚡ AGRESIVO RÁPIDO (Score≥75, FII≥50)",
+      "symbol": "HYPEUSDT",
+      "side": "LONG",
+      "entry_price": 66.95,
+      "exit_price": 66.13,
+      "result": "LOSS",
+      "pnl_pct": -1.3748,
+      "pnl_usd": -1.3089,
+      "exit_reason": "Stop Loss ATR -1.20% (Actual -1.22%)",
+      "source": "SIMULATION",
+      "min_score": 75,
+      "min_fii": 50,
+      "hold_min": 41.1,
+      "notes": "Stop Loss ATR -1.20% (Actual -1.22%)",
       "context": {}
     }
   ],
