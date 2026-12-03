@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-03 05:06:50 UTC",
+  "updated_at": "2026-12-03 05:07:11 UTC",
   "elite_tokens": [
     {
       "symbol": "STXUSDT",
@@ -34,6 +34,14 @@
       "tier": "💎 A+ ÉLITE"
     },
     {
+      "symbol": "HYPEUSDT",
+      "total": 4,
+      "wins": 4,
+      "win_rate": 100.0,
+      "net_pnl": 0.19,
+      "tier": "💎 A+ ÉLITE"
+    },
+    {
       "symbol": "SKYUSDT",
       "total": 3,
       "wins": 3,
@@ -47,14 +55,6 @@
       "wins": 3,
       "win_rate": 100.0,
       "net_pnl": 0.08,
-      "tier": "💎 A+ ÉLITE"
-    },
-    {
-      "symbol": "HYPEUSDT",
-      "total": 3,
-      "wins": 3,
-      "win_rate": 100.0,
-      "net_pnl": 0.04,
       "tier": "💎 A+ ÉLITE"
     },
     {
@@ -334,5 +334,5 @@
   ],
   "global_sim_wr": 65.7,
   "total_sim_trades": 97240,
-  "total_real_trades": 305
+  "total_real_trades": 306
 }
