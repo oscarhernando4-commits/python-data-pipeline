@@ -17,8 +17,8 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 182.0,
-    "highest_price": 0.06818,
-    "phase": 1,
+    "highest_price": 0.0678,
+    "phase": 2,
     "initial_sl_pct": -3.0,
     "target_tp_pct": 5.31,
     "max_hold_hours": 12.0,
@@ -30,8 +30,8 @@
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1796320867023,
     "btc_entry_price": 52810.18,
-    "holding_cycles": 5,
-    "volatility_regime": "F1 Proteccion ATR (Cima +0.99% | SL -3.00%)"
+    "holding_cycles": 6,
+    "volatility_regime": "F2 Ganancia Asegurada (Cima +1.54% | Piso +0.89%)"
   },
   "last_trade_time": "26-12-03<br>18:00",
   "status": "🔴 En Vivo SHORT (POLUSDT @ $0.0689)",
