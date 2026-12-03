@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 32.1,
-    "highest_price": 0.3779,
+    "highest_price": 0.3775,
     "phase": 1,
     "initial_sl_pct": -2.35,
     "target_tp_pct": 4.14,
@@ -29,7 +29,9 @@
     "obv_trend": "DISTRIBUTING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1796274477898,
-    "btc_entry_price": 58746.15
+    "btc_entry_price": 58746.15,
+    "holding_cycles": 1,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.11% | SL -2.35%)"
   },
   "last_trade_time": "26-12-03<br>05:07",
   "status": "🔴 En Vivo SHORT (AEROUSDT @ $0.3779)",
@@ -52,7 +54,7 @@
   "_consecutive_losses": 0,
   "_cached_futures_usdt_free": 0.158,
   "_futures_enabled": true,
-  "_futures_last_probe_ts": 1796274481.3918903,
+  "_futures_last_probe_ts": 1796274605.5119004,
   "_symbol_side_cooldown": {
     "CRVUSDT_SHORT": 1795996883.1467433,
     "SEIUSDT_SHORT": 1796021828.2772079
