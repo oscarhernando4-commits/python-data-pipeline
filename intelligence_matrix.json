@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-04 20:31:12 UTC",
+  "updated_at": "2026-12-04 20:32:42 UTC",
   "elite_tokens": [
     {
       "symbol": "STXUSDT",
@@ -130,6 +130,14 @@
       "tier": "🟢 A SÓLIDO"
     },
     {
+      "symbol": "TAOUSDT",
+      "total": 8,
+      "wins": 6,
+      "win_rate": 75.0,
+      "net_pnl": 0.24,
+      "tier": "💎 A+ ÉLITE"
+    },
+    {
       "symbol": "BCHUSDT",
       "total": 4,
       "wins": 3,
@@ -151,14 +159,6 @@
       "wins": 11,
       "win_rate": 73.3,
       "net_pnl": 0.22,
-      "tier": "💎 A+ ÉLITE"
-    },
-    {
-      "symbol": "TAOUSDT",
-      "total": 7,
-      "wins": 5,
-      "win_rate": 71.4,
-      "net_pnl": 0.05,
       "tier": "💎 A+ ÉLITE"
     },
     {
@@ -334,5 +334,5 @@
   ],
   "global_sim_wr": 65.8,
   "total_sim_trades": 97444,
-  "total_real_trades": 309
+  "total_real_trades": 310
 }

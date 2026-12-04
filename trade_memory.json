@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 301,
-    "wins": 193,
+    "total_trades": 302,
+    "wins": 194,
     "losses": 108,
-    "win_rate_pct": 64.12,
-    "total_pnl_usd": 41.5673
+    "win_rate_pct": 64.24,
+    "total_pnl_usd": 41.7515
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -30,7 +30,6 @@
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on SEIUSDT)"
     ],
     "boosted_patterns": [
-      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on HBARUSDT)",
       "BOOST LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on ETHFIUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on ZECUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on INJUSDT)",
@@ -49,7 +48,8 @@
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on HYPEUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on AEROUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on POLUSDT)",
-      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on RENDERUSDT)"
+      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on RENDERUSDT)",
+      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on TAOUSDT)"
     ]
   },
   "history": [
@@ -7156,6 +7156,30 @@
       "hold_min": 121.9,
       "notes": "Take Profit ATR +2.80% (Actual +3.59%)",
       "context": {}
+    },
+    {
+      "timestamp": "2026-12-04 20:32:33",
+      "timestamp_ms": 1796416353537,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "TAOUSDT",
+      "side": "SHORT",
+      "entry_price": 161.14,
+      "exit_price": 158.7,
+      "pnl_usd": 0.1842,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +1.76% (Cima +2.45%, Actual +1.51%) (Bruto: +1.51%, Fee: -0.12%, Neto: +1.39%)",
+      "context": {
+        "score": 94,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 2.0559,
+        "vol_surge": 1.75,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
     }
   ],
   "real_history": [
@@ -14561,6 +14585,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 2.0045,
         "vol_surge": 1.64,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-04 20:32:33",
+      "timestamp_ms": 1796416353537,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "TAOUSDT",
+      "side": "SHORT",
+      "entry_price": 161.14,
+      "exit_price": 158.7,
+      "pnl_usd": 0.1842,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +1.76% (Cima +2.45%, Actual +1.51%) (Bruto: +1.51%, Fee: -0.12%, Neto: +1.39%)",
+      "context": {
+        "score": 94,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 2.0559,
+        "vol_surge": 1.75,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",
