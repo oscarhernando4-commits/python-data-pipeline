@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 10.9,
-    "highest_price": 1.17,
+    "highest_price": 1.169,
     "phase": 1,
     "initial_sl_pct": -3.0,
     "target_tp_pct": 5.5,
@@ -29,7 +29,9 @@
     "obv_trend": "DISTRIBUTING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1796400125758,
-    "btc_entry_price": 51203.38
+    "btc_entry_price": 51203.38,
+    "holding_cycles": 5,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.09% | SL -3.00%)"
   },
   "last_trade_time": "26-12-04<br>16:01",
   "status": "🔴 En Vivo SHORT (RENDERUSDT @ $1.1700)",
