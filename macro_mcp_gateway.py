@@ -9,6 +9,7 @@ Gateway unificado de Inteligencia Cuádruple MCP para Trading Cuantitativo Autó
 
 import time
 import json
+import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Dict, Any, List
@@ -121,7 +122,6 @@ def get_news_and_black_swan_sentinel(symbol: str = None) -> Dict[str, Any]:
                         headlines.append(title)
                         title_lower = title.lower()
                         for kw in CRITICAL_BLACK_SWAN_KEYWORDS:
-                            import re
                             if re.search(rf'\b{kw}\b', title_lower):
                                 alerts.append({"keyword": kw, "headline": title})
         except Exception:
@@ -138,12 +138,14 @@ def get_news_and_black_swan_sentinel(symbol: str = None) -> Dict[str, Any]:
     veto_reason = ""
     if symbol:
         clean_sym = symbol.upper().replace("USDT", "")
-        for alert in alerts:
-            hl = alert.get("headline", "").upper()
-            if clean_sym in hl.split():
-                symbol_veto = True
-                veto_reason = f"🚨 VETO NOTICIA CISNE NEGRO: Alerta '{alert['keyword']}' en '{alert['headline'][:60]}...'"
-                break
+        if len(clean_sym) >= 2:
+            pat = re.compile(rf'(?:^|[\s($]){re.escape(clean_sym)}(?:$|[\s),.:;!?])', re.IGNORECASE)
+            for alert in alerts:
+                hl = alert.get("headline", "")
+                if pat.search(hl):
+                    symbol_veto = True
+                    veto_reason = f"🚨 VETO NOTICIA CISNE NEGRO: Alerta '{alert['keyword']}' en '{hl[:60]}...'"
+                    break
 
     return {
         "recent_headlines": headlines[:5],

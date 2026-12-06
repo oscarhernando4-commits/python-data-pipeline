@@ -7,18 +7,24 @@ def fetch_5m_returns(symbol: str, limit: int = 30) -> np.ndarray:
     """
     Fetches the 5-minute candle closing prices from Binance and calculates log returns.
     """
-    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval=5m&limit={limit+1}"
-    try:
-        res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
-        if res.status_code == 200:
-            data = res.json()
-            closes = [float(k[4]) for k in data]
-            if len(closes) >= 2:
-                prices = np.array(closes)
-                returns = np.diff(np.log(prices))
-                return returns
-    except Exception:
-        pass
+    for base in (
+        "https://data-api.binance.vision",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api.binance.com",
+    ):
+        url = f"{base}/api/v3/klines?symbol={symbol}&interval=5m&limit={limit+1}"
+        try:
+            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=4)
+            if res.status_code == 200:
+                data = res.json()
+                closes = [float(k[4]) for k in data]
+                if len(closes) >= 2:
+                    prices = np.array(closes)
+                    returns = np.diff(np.log(prices))
+                    return returns
+        except Exception:
+            continue
     return np.array([])
 
 def calculate_beta_correlation(symbol: str, btc_returns: np.ndarray = None) -> Dict[str, Any]:

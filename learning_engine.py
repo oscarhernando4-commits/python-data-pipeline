@@ -3,6 +3,23 @@ import json
 from datetime import datetime
 
 DATA_FILE = os.path.join(os.path.dirname(__file__), "trade_memory.json")
+QE_REAL_EPOCH_MS = 1795737600000  # 2026-11-27 00:00:00 UTC
+_MEM_MTIME_CACHE = {"sig": None, "data": None}
+
+
+def _filter_qe_trades(trades: list) -> list:
+    """Keep only QuantEdge-era trades (>= 2026-11-27 UTC) so legacy grid-bot history cannot bias decisions."""
+    if not trades:
+        return []
+    clean = []
+    for t in trades:
+        ts_ms = int(t.get("timestamp_ms") or 0)
+        if ts_ms > 0:
+            if ts_ms >= QE_REAL_EPOCH_MS:
+                clean.append(t)
+        elif str(t.get("timestamp", "")) >= "2026-11-27":
+            clean.append(t)
+    return clean
 
 def _get_obsidian_folder():
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +30,7 @@ def _get_obsidian_folder():
 OBSIDIAN_FOLDER = _get_obsidian_folder()
 
 def load_memory():
+    global _MEM_MTIME_CACHE
     if not os.path.exists(DATA_FILE):
         initial_data = {
             "stats": {"total_trades": 0, "wins": 0, "losses": 0, "win_rate_pct": 0.0, "total_pnl_usd": 0.0},
@@ -31,18 +49,34 @@ def load_memory():
         }
         with open(DATA_FILE, "w", encoding="utf-8") as f:
             json.dump(initial_data, f, indent=2, ensure_ascii=False)
+        try:
+            st = os.stat(DATA_FILE)
+            _MEM_MTIME_CACHE = {"sig": (st.st_mtime_ns, st.st_size), "data": initial_data}
+        except Exception:
+            pass
         return initial_data
+
+    try:
+        st = os.stat(DATA_FILE)
+        sig = (st.st_mtime_ns, st.st_size)
+        if _MEM_MTIME_CACHE["sig"] == sig and isinstance(_MEM_MTIME_CACHE["data"], dict):
+            return _MEM_MTIME_CACHE["data"]
+    except Exception:
+        sig = None
+
     with open(DATA_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
         if "real_history" not in data:
             data["real_history"] = []
+        _MEM_MTIME_CACHE = {"sig": sig, "data": data}
         return data
 
 def save_memory(data):
+    global _MEM_MTIME_CACHE
     # 🛡️ AISLAMIENTO DE CUENTA REAL: Asegurar que real_history siempre preserve todas las operaciones R-01
     if "real_history" not in data:
         data["real_history"] = []
-    
+
     # Extraer cualquier trade real que esté en history y guardarlo permanentemente en real_history
     for t in data.get("history", []):
         if str(t.get("account_id", "")).strip() == "R-01" or t.get("source") == "REAL" or "REAL" in str(t.get("group_name", "")).upper():
@@ -50,18 +84,37 @@ def save_memory(data):
             sym = t.get("symbol", "")
             if not any(r.get("timestamp_ms") == ts_ms and r.get("symbol") == sym for r in data["real_history"]):
                 data["real_history"].append(t)
-    
+
+    # Recalcular stats estrictamente sobre real_history (jamás mezclar simulaciones)
+    real_only = data.get("real_history", [])
+    if real_only:
+        r_wins = sum(1 for t in real_only if str(t.get("result", "")).upper() == "WIN")
+        r_losses = len(real_only) - r_wins
+        r_pnl = round(sum(float(t.get("pnl_usd", 0.0) or 0.0) for t in real_only), 4)
+        data["stats"] = {
+            "total_trades": len(real_only),
+            "wins": r_wins,
+            "losses": r_losses,
+            "win_rate_pct": round((r_wins / max(len(real_only), 1)) * 100.0, 2),
+            "total_pnl_usd": r_pnl,
+        }
+
     # Solo se recortan las simulaciones para no sobrecargar el disco
     if len(data.get("history", [])) > 500:
         data["history"] = data["history"][-500:]
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+    try:
+        st = os.stat(DATA_FILE)
+        _MEM_MTIME_CACHE = {"sig": (st.st_mtime_ns, st.st_size), "data": data}
+    except Exception:
+        _MEM_MTIME_CACHE = {"sig": None, "data": None}
     sync_learning_note(data)
 
 def get_market_bias(data=None):
     if data is None:
         data = load_memory()
-    trades = data.get("history", []) # Look at TOTAL ALL-TIME trades for group learning
+    trades = _filter_qe_trades(data.get("history", []))
     long_w=0; long_l=0; short_w=0; short_l=0
     group_stats = {}
     
@@ -507,8 +560,8 @@ def get_token_dna_profile(symbol: str, data=None):
     """
     if data is None:
         data = load_memory()
-    
-    trades = data.get("history", [])
+
+    trades = _filter_qe_trades(data.get("history", []))
     token_trades = [t for t in trades if t.get("symbol", "").upper() == symbol.upper().replace("USDT", "") + "USDT" or t.get("symbol", "").upper() == symbol.upper()]
     
     if not token_trades:
@@ -569,15 +622,15 @@ def get_dynamic_blacklist(data=None, min_trades_hard=10, wr_hard=25.0,
                           min_trades_mid=5, wr_mid=20.0,
                           min_trades_soft=3, wr_soft=15.0):
     """
-    BLACKLIST DINAMICA basada en evidencia historica tiered:
-    HARD:  >= 10 trades con WR < 25%  (ej: AVAXUSDT 12% / 16 trades)
-    MID:   >=  5 trades con WR < 20%  (ej: TIAUSDT  15% /  9 trades)
-    SOFT:  >=  3 trades con WR < 15%  (ej: BTCUSDT  11% /  3 trades)
+    BLACKLIST DINAMICA basada en evidencia historica reciente QuantEdge (>= Nov 27):
+    HARD:  >= 10 trades con WR < 25%
+    MID:   >=  5 trades con WR < 20%
+    SOFT:  >=  3 trades con WR < 15%
     Returns: {symbol -> {win_rate, total_trades, pnl_usd, tier}}
     """
     if data is None:
         data = load_memory()
-    trades = data.get("history", [])
+    trades = _filter_qe_trades(data.get("history", []))
     token_stats = {}
     for t in trades:
         sym = t.get("symbol", "").upper().strip()
@@ -613,12 +666,12 @@ def get_dynamic_blacklist(data=None, min_trades_hard=10, wr_hard=25.0,
 
 def get_dynamic_elite(data=None, min_trades=5, wr_threshold=65.0):
     """
-    WHITELIST ELITE DINAMICA: tokens con WR >= 65% en >= 5 trades.
+    WHITELIST ELITE DINAMICA: tokens con WR >= 65% en >= 5 trades QuantEdge.
     Reciben boost de score en la evaluacion de candidatos.
     """
     if data is None:
         data = load_memory()
-    trades = data.get("history", [])
+    trades = _filter_qe_trades(data.get("history", []))
     token_stats = {}
     for t in trades:
         sym = t.get("symbol", "").upper().strip()

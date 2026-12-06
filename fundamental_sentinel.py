@@ -12,7 +12,7 @@ def get_fear_and_greed_index():
     try:
         url = "https://api.alternative.me/fng/?limit=1"
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=5) as response:
             data = json.loads(response.read().decode())
             val = int(data['data'][0]['value'])
             classification = data['data'][0]['value_classification']
@@ -21,26 +21,16 @@ def get_fear_and_greed_index():
         return {"score": 50, "sentiment": "Neutral (Fallback)"}
 
 def fetch_live_crypto_news():
-    headlines = []
-    high_risk_alerts = []
+    """Reuse cached RSS news/alerts from macro_mcp_gateway when available to eliminate duplicate fetches."""
     try:
-        url = "https://cointelegraph.com/rss"
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
-        with urllib.request.urlopen(req, timeout=5) as response:
-            xml_data = response.read()
-            root = ET.fromstring(xml_data)
-            for item in root.findall('.//item')[:10]:
-                title = item.find('title').text if item.find('title') is not None else ""
-                headlines.append(title)
-                title_lower = title.lower()
-                for kw in CRITICAL_ALERT_KEYWORDS:
-                    import re
-                    if re.search(rf'\b{kw}\b', title_lower):
-                        high_risk_alerts.append({"keyword": kw, "headline": title})
+        import macro_mcp_gateway
+        news_res = macro_mcp_gateway.get_news_and_black_swan_sentinel()
+        cached_raw = macro_mcp_gateway._MCP_CACHE.get("news_data", {})
+        if cached_raw:
+            return cached_raw.get("headlines", []), cached_raw.get("alerts", [])
+        return news_res.get("recent_headlines", []), []
     except Exception as e:
-        headlines.append(f"News Feed Notice: {e}")
-    
-    return headlines, high_risk_alerts
+        return [f"News Feed Notice: {e}"], []
 
 def fetch_coin_specific_news(symbol):
     headlines = []

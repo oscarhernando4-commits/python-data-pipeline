@@ -59,29 +59,28 @@ def auto_tune():
 
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-    # Solo auto-calibrar desde un grupo genético si realmente es RENTABLE neto (PnL > 0) y WR >= 55%
+    prev_group0 = dict(t.get("group_0", {}))
+
+    # Solo auto-calibrar desde un grupo genético QE_4.1 rentable neto (PnL > 0 y WR >= 55%)
     if best and best.get("total_trades", 0) >= 10 and best.get("pnl", 0.0) > 0.0 and best.get("win_rate_pct", 0) >= 55.0:
         cand_score = best.get("min_score", 85)
-        cand_fii = best.get("min_fii", 60)
-        cand_p2 = best.get("phase2_pct", 1.00)
-        cand_p3 = best.get("phase3_pct", 1.60)
+        cand_fii = best.get("min_fii", 55)
+        cand_p2 = best.get("phase2_pct", 1.50)
+        cand_p3 = best.get("phase3_pct", 3.20)
         wr = best.get("win_rate_pct", 0.0)
         gname = best.get("name", "Genético")
 
-        # 🛡️ GUARDARRAÍLES — CAP MÁXIMO ESTRICTO:
-        # TODOS los 5 grupos de simulación tienen PnL NEGATIVO (G0: -$132, G1: -$93, G2: -$98, G3: -$21, G4: -$37)
-        # Adaptar la cuenta real desde grupos perdedores es CONTRAPRODUCENTE
-        # CAP: Score NUNCA mayor a 82, FII NUNCA mayor a 62 (no bloquear más que el pipeline base)
-        target_score = max(75, min(82, cand_score))
-        target_fii = max(45, min(62, cand_fii))
+        # Guardarraíles alineados con QuantEdge (Score 80..92, FII 48..68)
+        target_score = max(80, min(92, cand_score))
+        target_fii = max(48, min(68, cand_fii))
 
-        # Si hubo pérdidas recientes, elevar solo ligeramente
+        # Si hubo pérdidas recientes, elevar ligeramente la exigencia
         if consec_losses >= 2 or daily_losses >= 3:
-            target_score = min(84, target_score + 2)
-            target_fii = min(64, target_fii + 2)
+            target_score = min(92, target_score + 2)
+            target_fii = min(68, target_fii + 2)
 
         # Suavizado exponencial (50% actual + 50% target) para evitar oscilaciones bruscas
-        cur_score = t["group_0"].get("long_score", 82)
+        cur_score = t["group_0"].get("long_score", 85)
         cur_fii = t["group_0"].get("min_fii", 50)
         new_score = int(round(cur_score * 0.5 + target_score * 0.5))
         new_fii = int(round(cur_fii * 0.5 + target_fii * 0.5))
@@ -107,11 +106,14 @@ def auto_tune():
         t["group_0"]["adapted_from_group"] = "QUANT_EDGE_VALIDATED_BASELINE"
         t["group_0"]["last_auto_tune_utc"] = now_utc
 
-    try:
-        with open(THRESHOLDS_FILE, "w", encoding="utf-8") as f:
-            json.dump(t, f, indent=2, ensure_ascii=False)
-    except Exception as e:
-        print(f"⚠️ Error guardando dynamic_thresholds: {e}")
+    core_keys = ("long_score", "min_fii", "phase2_pct", "phase3_pct", "adapted_from_group", "simulation_wr")
+    changed = any(prev_group0.get(k) != t["group_0"].get(k) for k in core_keys) or not os.path.exists(THRESHOLDS_FILE)
+    if changed:
+        try:
+            with open(THRESHOLDS_FILE, "w", encoding="utf-8") as f:
+                json.dump(t, f, indent=2, ensure_ascii=False)
+        except Exception as e:
+            print(f"⚠️ Error guardando dynamic_thresholds: {e}")
 
     return t
 

@@ -107,50 +107,41 @@ def _is_key_in_persistent_cooldown(key):
         pass
     return False
 
-def get_gemini_api_keys():
+def get_gemini_api_keys(allow_fallback: bool = False):
     """
-    Extracts all available Gemini API Keys from environment variables.
-    Filters out keys in cooldown — both in-memory (RAM) and persistent (JSON file).
-    The persistent check survives importlib.reload() called every 2 minutes by cloud_continuous_loop.py.
+    Extracts all available Gemini API Keys from environment variables (keys 1..20).
+    Filters out keys in cooldown (RAM + persistent JSON). When all keys are in cooldown
+    and allow_fallback=False, returns [] immediately so callers skip HTTP stall cycles cleanly.
     """
     now = time.time()
     raw_keys = []
-    
-    # Key 1 (Primary)
+
     k1 = os.getenv("GEMINI_API_KEY", "")
-    if k1: raw_keys.append(k1)
-    
-    # Keys 2 to 10
-    # Keys 2 to 20 soporta hasta GEMINI_API_KEY_20
+    if k1:
+        raw_keys.append(k1)
+
     for i in range(2, 21):
-        env_name = f"GEMINI_API_KEY_{i:02d}"
-        val = os.getenv(env_name, "")
-        if not val:
-            env_name_alt = f"GEMINI_API_KEY_{i}"
-            val = os.getenv(env_name_alt, "")
+        val = os.getenv(f"GEMINI_API_KEY_{i:02d}", "") or os.getenv(f"GEMINI_API_KEY_{i}", "")
         if val and val not in raw_keys:
             raw_keys.append(val)
 
-    # Dual filter: RAM cooldown (fast) + JSON cooldown (persistent across reloads)
     healthy_keys = [
         k for k in raw_keys
-        if (now - _KEY_COOLDOWN.get(k, 0)) >= 30   # RAM check
-        and not _is_key_in_persistent_cooldown(k)   # JSON persistent check
+        if (now - _KEY_COOLDOWN.get(k, 0)) >= 30
+        and not _is_key_in_persistent_cooldown(k)
     ]
-    
-    # If all keys happen to be in cooldown, clear RAM cooldown (not JSON) to prevent hard lock
+
     if not healthy_keys and raw_keys:
-        # Only clear RAM; persistent JSON cooldowns are authoritative
         ram_blocked = [k for k in raw_keys if (now - _KEY_COOLDOWN.get(k, 0)) < 30]
         if ram_blocked:
-            print("💡 Cooldown RAM de claves Gemini expirado/reiniciado. Reanudando rotación...")
             _KEY_COOLDOWN.clear()
         healthy_keys = [k for k in raw_keys if not _is_key_in_persistent_cooldown(k)]
         if not healthy_keys:
-            print("⚠️ [KEY POOL] Todas las claves en cooldown persistente. Esperando expiración...")
-            healthy_keys = raw_keys  # Último recurso: usar todas para no bloquear
+            if allow_fallback:
+                return raw_keys
+            return []
 
-    return healthy_keys if healthy_keys else [""]
+    return healthy_keys
 
 def get_key_label(key, keys_pool):
     """Retorna un label legible para tracking (Key_01, Key_02, etc)."""
@@ -388,6 +379,53 @@ if __name__ == "__main__":
     print(res)
 
 
+def _build_quant_fallback_verdict(candidates_data_list):
+    """Shared validated quantitative committee fallback when Gemini keys are offline or in cooldown."""
+    top_cand = candidates_data_list[0]
+    top_score = int(top_cand.get("score", 0) or 0)
+    top_fii = int(top_cand.get("tech_data", {}).get("mtf_analysis", {}).get("fii_score", 0) or 0)
+    top_vol = float(top_cand.get("tech_data", {}).get("indicators", {}).get("volume_surge_ratio", 1.0) or 1.0)
+    qe_dict = top_cand.get("quant_edge") if isinstance(top_cand.get("quant_edge"), dict) else {}
+    sug_action = top_cand.get("suggested_action") or ("SELL_SHORT" if qe_dict.get("side") == "SHORT" else "BUY_LONG")
+    if sug_action not in ("BUY_LONG", "SELL_SHORT"):
+        sug_action = "BUY_LONG"
+    has_quant_edge = bool(qe_dict)
+    if (has_quant_edge and top_score >= 82) or (top_score >= 82 and top_fii >= 60):
+        print(f"🧠 [EVALUADOR CUÁNTICO COMITÉ] Fallback activado: {top_cand['symbol']} -> {sug_action} (Score={top_score}).", flush=True)
+        return {
+            "selected_symbol": top_cand["symbol"],
+            "action": sug_action,
+            "approved": True,
+            "confidence": 85 if has_quant_edge else 80,
+            "committee_deliberation": {
+                "agent_1_macro": "Evaluación cuantitativa — Claves Gemini en cooldown/rotación.",
+                "agent_2_tech": f"Score {top_score}/100 cumple señal cuantitativa validada. APRUEBA.",
+                "agent_3_orderbook": f"Flujo validado (FII={top_fii}). APRUEBA.",
+                "agent_4_sector": "Sector activo. Timing favorable.",
+                "agent_5_memory": "ADN evaluado cuantitativamente.",
+                "agent_6_risk": "Riesgo ATR dentro de parámetros.",
+                "agent_7_ceo_anti_loss": f"Fallback cuantitativo aprobado: {sug_action}."
+            },
+            "reasoning": f"Evaluador Cuántico Comité: {top_cand['symbol']} aprobado ({sug_action}, Score={top_score}, Vol={top_vol:.2f}x)."
+        }
+    return {
+        "selected_symbol": "NONE",
+        "action": "HOLD",
+        "approved": False,
+        "confidence": 0,
+        "committee_deliberation": {
+            "agent_1_macro": "Súper-Cerebro fuera de línea.",
+            "agent_2_tech": "Operaciones congeladas por seguridad.",
+            "agent_3_orderbook": "Libro de órdenes en espera.",
+            "agent_4_sector": "Rotación sectorial en espera.",
+            "agent_5_memory": "Historial en espera.",
+            "agent_6_risk": "VETO ABSOLUTO: Cero compras sin confirmación de IA.",
+            "agent_7_ceo_anti_loss": "Liquidez 100% en USDT protegida."
+        },
+        "reasoning": "Veto de Seguridad: Súper-Cerebro IA fuera de línea (Preservación Absoluta de Liquidez en USDT)"
+    }
+
+
 def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_context="", market_bias_ctx=""):
     if not candidates_data_list:
         return {
@@ -407,26 +445,20 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
             "reasoning": "Lista de candidatos vacía. 100% liquidez protegida en USDT."
         }
 
-    keys_pool = get_gemini_api_keys()
-    if not keys_pool or keys_pool == [""]:
-        print("💡 Gemini Notice: Claves Gemini no configuradas o en cooldown. Fallback al primer candidato seguro.")
-        top_cand = candidates_data_list[0]
-        return {
-            "selected_symbol": top_cand['symbol'],
-            "approved": top_cand['score'] >= 58,
-            "action": top_cand['suggested_action'],
-            "confidence": top_cand['score'],
-            "committee_deliberation": {
-                "agent_1_macro": "Evaluación cuantitativa fallback.",
-                "agent_2_tech": f"Score técnico: {top_cand['score']}/100.",
-                "agent_3_orderbook": "Libro de órdenes verificado.",
-                "agent_4_sector": "Sector activo.",
-                "agent_5_memory": "Reglas de memoria aplicadas.",
-                "agent_6_risk": "Gestión de riesgo automática.",
-                "agent_7_ceo_anti_loss": "Consenso por Score Técnico."
-            },
-            "reasoning": f"Fallback Cuantitativo Inteligente (Score={top_cand['score']} Pts)."
-        }
+    # 1H Verdict Cache: evitar repetir consultas de flujo/prompt/Gemini sobre los mismos finalistas del mismo cierre 1H
+    verdict_cache = getattr(sys, "_gemini_verdict_cache", {})
+    sys._gemini_verdict_cache = verdict_cache
+    hour_bucket = int(time.time() // 3600)
+    cand_sig = (hour_bucket, tuple(str(c.get("symbol", "")) for c in candidates_data_list[:5]))
+    cached_entry = verdict_cache.get(cand_sig)
+    if cached_entry and (time.time() - cached_entry.get("ts", 0.0)) < 3500.0:
+        print(f"⚡ [GEMINI CACHE 1H] Reutilizando dictamen online validado para {[c.get('symbol') for c in candidates_data_list[:3]]} (0ms).", flush=True)
+        return cached_entry["verdict"]
+
+    keys_pool = get_gemini_api_keys(allow_fallback=False)
+    if not keys_pool:
+        print("⏸️ [KEY POOL] Todas las claves Gemini en cooldown activo — activando Evaluador Cuántico en 0ms sin esperas.", flush=True)
+        return _build_quant_fallback_verdict(candidates_data_list)
 
     import time_series_memory
     import extreme_events_memory
@@ -446,7 +478,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     for cand in candidates_data_list:
         sym = cand['symbol']
         score = cand['score']
-        action = cand['suggested_action']
+        action = cand.get('suggested_action') or ('SELL_SHORT' if cand.get('quant_edge', {}).get('side') == 'SHORT' else 'BUY_LONG')
         tech = cand.get('tech_data', {})
         ind = tech.get('indicators', {})
         mtf = tech.get('mtf_analysis', {})
@@ -610,7 +642,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
             pass
         candidates_prompt_text += "------------------------------------\n"
 
-    print(f"✅ [Comité Institucional 7 Agentes] Consultando al Súper-Cerebro Gemini AI (Gemini 3.1 Flash Lite - Pool 10 Claves) para el TOP {len(candidates_data_list)} simultáneo...", flush=True)
+    print(f"✅ [Comité Institucional 7 Agentes] Consultando al Súper-Cerebro Gemini AI (Gemini 3.1 Flash Lite - Pool 1-20 Claves) para el TOP {len(candidates_data_list)} simultáneo...", flush=True)
 
     try:
         from data_fetcher import fetch_wall_street_macro_context
@@ -624,7 +656,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     Tu misión es validar candidatos pre-filtrados por nuestro motor cuantitativo multi-régimen (1H + 4H + Flujo Taker + OBV),
     vetando únicamente manipulaciones evidentes, iliquidez extrema o shocks externos graves.
     REGLA DE ORO: El edge estadístico validado en velas reales de 1 minuto proviene de:
-      - BULL / RECOVERY (RS_BREAK / EARLY_RECOVERY / DECOUPLED_LEADER): Líderes con Fuerza Relativa (RS_8H >= +1.4%, RS_24H >= +1.5% o +5% desacoplado), ruptura alcista de techo de 8h/12h, OBV 1H acumulando y TakerBuy 1H >= 54%. Acción: BUY_LONG.
+      - BULL / RECOVERY (RS_BREAK / EARLY_RECOVERY / DECOUPLED_LEADER / BULL_PULLBACK): Líderes con Fuerza Relativa (RS_8H >= +1.4%, RS_24H >= +1.5% o RS_24H >= +4.0% con RS_8H >= +1.5% desacoplado, o retesteo sano sobre EMA21 1H en BULL_PULLBACK con RSI 40-58), OBV 1H acumulando y TakerBuy 1H >= 54%. Acción: BUY_LONG.
       - BEAR CRASH (BEAR_SHORT): Rezago débil (RS_8H <= -1.0%), ruptura bajista de mínimo 8h bajo BTC 4H bajista, OBV 1H distribuyendo y TakerSell dominante (TakerBuy <= 47%). Acción: SELL_SHORT.
 
     ═══════════════════════════════════════════════════════════
@@ -639,7 +671,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     ═══════════════════════════════════════════════════════════
     ✅ REQUISITOS PARA APROBAR:
     ═══════════════════════════════════════════════════════════
-    R1. Respetar la dirección cuantitativa pre-calculada: BUY_LONG en RS_BREAK/EARLY_RECOVERY/DECOUPLED_LEADER o SELL_SHORT en BEAR_SHORT.
+    R1. Respetar la dirección cuantitativa pre-calculada: BUY_LONG en RS_BREAK/EARLY_RECOVERY/DECOUPLED_LEADER/BULL_PULLBACK o SELL_SHORT en BEAR_SHORT.
     R2. Flujo taker y OBV de vela 1H alineados con la dirección del candidato (ignorar ruido de 1 minuto).
     R3. Perfil limpio o con respaldo cuantitativo (Score >= 80).
     R4. Confianza mínima para aprobar: 75%. Si hay veto sólido -> HOLD.
@@ -688,48 +720,13 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         "gemini-3.1-flash-lite",
         "gemini-3.1-flash-lite-preview"
     ]
-    
-    keys_pool = get_gemini_api_keys()
-    
-    def _try_one_key(args):
-        """Intenta consultar Gemini con una sola key. Retorna (parsed_json, key_label, model_name) o None."""
-        model_name, key = args
-        key_label = get_key_label(key, keys_pool)
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode('utf-8'),
-                headers={'Content-Type': 'application/json'}
-            )
-            with urllib.request.urlopen(req, timeout=12) as response:
-                res_data = json.loads(response.read().decode('utf-8'))
-                if "candidates" in res_data and len(res_data["candidates"]) > 0:
-                    text_res = res_data["candidates"][0]["content"]["parts"][0]["text"]
-                    if "```json" in text_res:
-                        text_res = text_res.split("```json")[1].split("```")[0]
-                    elif "```" in text_res:
-                        text_res = text_res.split("```")[1].split("```")[0]
-                    parsed = json.loads(text_res.strip())
-                    if "selected_symbol" in parsed:
-                        return (parsed, key_label, model_name)
-        except urllib.error.HTTPError as e:
-            if e.code in (400, 401, 403):
-                mark_key_invalid_permanent(key)
-                return ("INVALID_KEY", None, model_name)
-            if e.code in (429, 503):
-                mark_key_in_cooldown(key)
-        except Exception as err:
-            pass
-        return None
-    
-    # 🚀 MODO SECUENCIAL INTELIGENTE CON FAILOVER ULTRA-RÁPIDO:
-    # MAX 5 intentos válidos por ciclo; claves inválidas (401/403) se descartan sin gastar intentos RPM.
+
+    # 🚀 MODO SECUENCIAL INTELIGENTE CON FAILOVER ULTRA-RÁPIDO (MAX 5 intentos válidos/ciclo)
     MAX_KEY_ATTEMPTS = 5
     for model_name in models_to_try:
-        keys_available = get_gemini_api_keys()
-        if not keys_available or keys_available == [""]:
-            continue
+        keys_available = get_gemini_api_keys(allow_fallback=False)
+        if not keys_available:
+            break
         rr_idx = _get_key_index()
         keys_rotated = [keys_available[(i + rr_idx) % len(keys_available)] for i in range(len(keys_available))]
         attempts_this_model = 0
@@ -743,56 +740,15 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
                 if parsed == "INVALID_KEY":
                     continue
                 _advance_key_index(key_label)
+                verdict_cache.clear()
+                verdict_cache[cand_sig] = {"ts": time.time(), "verdict": parsed}
                 print(f"✅ [{used_model}] Respuesta recibida de {key_label} (ágil).", flush=True)
                 return parsed
             attempts_this_model += 1
             if attempts_this_model < MAX_KEY_ATTEMPTS:
                 time.sleep(0.3)
 
-    # Fallback cuantitativo cuando no hay claves disponibles
-    top_cand = candidates_data_list[0]
-    top_score = top_cand.get("score", 0)
-    top_fii = top_cand.get("tech_data", {}).get("mtf_analysis", {}).get("fii_score", 0)
-    top_vol = top_cand.get("tech_data", {}).get("indicators", {}).get("volume_surge_ratio", 1.0)
-    sug_action = top_cand.get("suggested_action", "BUY_LONG")
-    if sug_action not in ("BUY_LONG", "SELL_SHORT"):
-        sug_action = "BUY_LONG"
-    has_quant_edge = bool(top_cand.get("quant_edge"))
-    if (has_quant_edge and top_score >= 85) or (top_score >= 82 and top_fii >= 60):
-        print(f"🧠 [EVALUADOR CUÁNTICO COMITÉ] Fallback activado: {top_cand['symbol']} -> {sug_action} (Score={top_score}).", flush=True)
-        return {
-            "selected_symbol": top_cand["symbol"],
-            "action": sug_action,
-            "approved": True,
-            "confidence": 85 if has_quant_edge else 80,
-            "committee_deliberation": {
-                "agent_1_macro": "Evaluación cuantitativa — Claves Gemini en cooldown/rotación.",
-                "agent_2_tech": f"Score {top_score}/100 cumple señal cuantitativa validada. APRUEBA.",
-                "agent_3_orderbook": f"Flujo validado (FII={top_fii}). APRUEBA.",
-                "agent_4_sector": "Sector activo. Timing favorable.",
-                "agent_5_memory": "ADN evaluado cuantitativamente.",
-                "agent_6_risk": "Riesgo ATR dentro de parámetros.",
-                "agent_7_ceo_anti_loss": f"Fallback cuantitativo aprobado: {sug_action}."
-            },
-            "reasoning": f"Evaluador Cuántico Comité: {top_cand['symbol']} aprobado ({sug_action}, Score={top_score}, Vol={top_vol:.2f}x)."
-        }
-
-    return {
-        "selected_symbol": "NONE",
-        "action": "HOLD",
-        "approved": False,
-        "confidence": 0,
-        "committee_deliberation": {
-            "agent_1_macro": "Súper-Cerebro fuera de línea.",
-            "agent_2_tech": "Operaciones congeladas por seguridad.",
-            "agent_3_orderbook": "Libro de órdenes en espera.",
-            "agent_4_sector": "Rotación sectorial en espera.",
-            "agent_5_memory": "Historial en espera.",
-            "agent_6_risk": "VETO ABSOLUTO: Cero compras sin confirmación de IA.",
-            "agent_7_ceo_anti_loss": "Liquidez 100% en USDT protegida."
-        },
-        "reasoning": "Veto de Seguridad: Súper-Cerebro IA fuera de línea (Preservación Absoluta de Liquidez en USDT)"
-    }
+    return _build_quant_fallback_verdict(candidates_data_list)
 
 
 # Backwards compatibility aliases

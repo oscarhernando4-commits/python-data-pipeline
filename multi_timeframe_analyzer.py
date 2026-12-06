@@ -898,10 +898,20 @@ def analyze_multi_timeframe_candles(symbol):
         if symbol in _TICKER_CACHE and (now_t - _TICKER_CACHE[symbol][0] < 30):
             ticker_data = _TICKER_CACHE[symbol][1]
         else:
-            ticker_res = _SESSION.get("https://api.binance.com/api/v3/ticker/24hr", params={"symbol": symbol}, timeout=3)
-            if ticker_res.status_code == 200:
-                ticker_data = ticker_res.json()
-                _TICKER_CACHE[symbol] = (now_t, ticker_data)
+            for _t_url in (
+                "https://data-api.binance.vision/api/v3/ticker/24hr",
+                "https://api1.binance.com/api/v3/ticker/24hr",
+                "https://api2.binance.com/api/v3/ticker/24hr",
+                "https://api.binance.com/api/v3/ticker/24hr",
+            ):
+                try:
+                    ticker_res = _SESSION.get(_t_url, params={"symbol": symbol}, timeout=3)
+                    if ticker_res.status_code == 200:
+                        ticker_data = ticker_res.json()
+                        _TICKER_CACHE[symbol] = (now_t, ticker_data)
+                        break
+                except Exception:
+                    continue
         if ticker_data:
             price_change_24h_pct = round(float(ticker_data.get("priceChangePercent", 0)), 2)
     except Exception:

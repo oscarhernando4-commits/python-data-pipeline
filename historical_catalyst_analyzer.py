@@ -89,26 +89,40 @@ CORPORATE_ECOSYSTEM_DATABASE = {
 }
 
 def fetch_full_lifetime_klines(symbol="BTCUSDT"):
+    data = None
+    for base in (
+        "https://data-api.binance.vision",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api.binance.com",
+    ):
+        try:
+            url = f"{base}/api/v3/klines?symbol={symbol}&interval=1d&limit=1000"
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=6) as response:
+                parsed = json.loads(response.read().decode())
+                if isinstance(parsed, list) and parsed:
+                    data = parsed
+                    break
+        except Exception:
+            continue
+    if not data:
+        return []
     try:
-        # Fetch maximum available daily candles (1,000 candles limit per request)
-        url = f"https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval=1d&limit=1000"
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req) as response:
-            data = json.loads(response.read().decode())
-            klines = []
-            for item in data:
-                klines.append({
-                    "time": datetime.fromtimestamp(item[0]/1000).strftime("%Y-%m-%d"),
-                    "open": float(item[1]),
-                    "high": float(item[2]),
-                    "low": float(item[3]),
-                    "close": float(item[4]),
-                    "volume": float(item[5]),
-                    "change_pct": round(((float(item[4]) - float(item[1])) / float(item[1])) * 100.0, 2)
-                })
-            return klines
+        klines = []
+        for item in data:
+            klines.append({
+                "time": datetime.fromtimestamp(item[0]/1000).strftime("%Y-%m-%d"),
+                "open": float(item[1]),
+                "high": float(item[2]),
+                "low": float(item[3]),
+                "close": float(item[4]),
+                "volume": float(item[5]),
+                "change_pct": round(((float(item[4]) - float(item[1])) / float(item[1])) * 100.0, 2)
+            })
+        return klines
     except Exception as e:
-        print(f"Error fetching lifetime klines for {symbol}: {e}")
+        print(f"Error parsing lifetime klines for {symbol}: {e}")
         return []
 
 def analyze_full_lifetime_historical_profile(symbol="BTCUSDT"):

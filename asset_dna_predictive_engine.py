@@ -64,14 +64,24 @@ def get_btc_dominance_guard() -> Dict[str, Any]:
         return _BTC_DOM_CACHE["data"]
     
     try:
-        # Get BTC 1h klines (last 4 hours) to detect dominance shift
-        resp = _DNA_SESSION.get(
+        # Get BTC 1h klines (last 6 hours) using geo-safe data-api mirror first
+        klines = None
+        for _k_url in (
+            "https://data-api.binance.vision/api/v3/klines",
+            "https://api1.binance.com/api/v3/klines",
+            "https://api2.binance.com/api/v3/klines",
             "https://api.binance.com/api/v3/klines",
-            params={"symbol": "BTCUSDT", "interval": "1h", "limit": 6},
-            timeout=5
-        )
-        klines = resp.json()
-        if not klines or not isinstance(klines, list):
+        ):
+            try:
+                resp = _DNA_SESSION.get(_k_url, params={"symbol": "BTCUSDT", "interval": "1h", "limit": 6}, timeout=4)
+                if resp.status_code == 200:
+                    parsed = resp.json()
+                    if parsed and isinstance(parsed, list):
+                        klines = parsed
+                        break
+            except Exception:
+                continue
+        if not klines:
             raise ValueError("No BTC klines")
         
         closes = [float(k[4]) for k in klines]
@@ -160,16 +170,28 @@ def get_funding_rate(symbol: str) -> Dict[str, Any]:
         perp_symbol = symbol.upper()
         if not perp_symbol.endswith("USDT"):
             perp_symbol = perp_symbol + "USDT"
-        
-        resp = _DNA_SESSION.get(
-            "https://fapi.binance.com/fapi/v1/fundingRate",
-            params={"symbol": perp_symbol, "limit": 3},
-            timeout=5
-        )
-        if resp.status_code != 200:
-            # Symbol might not have perpetual futures (e.g. ZEC, BCH have limited perps)
+        if perp_symbol in {"PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "SHIBUSDT", "BOMEUSDT", "XECUSDT"}:
+            perp_symbol = f"1000{perp_symbol}"
+
+        resp = None
+        for _f_base in ("https://fapi.binance.com", "https://fapi1.binance.com", "https://fapi2.binance.com", "https://fapi3.binance.com"):
+            try:
+                r_try = _DNA_SESSION.get(
+                    f"{_f_base}/fapi/v1/fundingRate",
+                    params={"symbol": perp_symbol, "limit": 3},
+                    timeout=4
+                )
+                if r_try.status_code == 200:
+                    resp = r_try
+                    break
+                if resp is None:
+                    resp = r_try
+            except Exception:
+                continue
+        if resp is None or resp.status_code != 200:
+            code_lbl = f"HTTP {resp.status_code}" if resp is not None else "NETWORK"
             result = {"symbol": symbol, "funding_rate": 0.0, "funding_signal": "NO_PERPS",
-                      "dump_risk_from_funding": False, "squeeze_opportunity": False, "error": f"HTTP {resp.status_code}"}
+                      "dump_risk_from_funding": False, "squeeze_opportunity": False, "error": code_lbl}
             _FUNDING_CACHE[cache_key] = {"ts": now, "data": result}
             return result
         

@@ -203,11 +203,18 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
         except Exception:
             pass
 
-    # Contadores del ciclo
+    # Contadores del ciclo y mapa O(N) de concentración por símbolo
     cycle_entries = 0
     cycle_exits_win = 0
     cycle_exits_loss = 0
+    pos_updated = False
     new_history_entries = []
+    sym_counts = {}
+    for a in accounts:
+        p = a.get("position")
+        if p and isinstance(p, dict) and p.get("symbol"):
+            s_p = p["symbol"]
+            sym_counts[s_p] = sym_counts.get(s_p, 0) + 1
 
     for acct in accounts:
         grp_min_score = acct.get("min_score", 85)
@@ -339,13 +346,6 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
             ]
 
             if eligible:
-                sym_counts = {}
-                for a in accounts:
-                    p = a.get("position")
-                    if p and p.get("symbol"):
-                        s = p["symbol"]
-                        sym_counts[s] = sym_counts.get(s, 0) + 1
-
                 recent_syms = {h["symbol"] for h in acct.get("trade_history", [])[-3:]}
                 unconcentrated = [c for c in eligible if sym_counts.get(c["symbol"], 0) < 15 and c["symbol"] not in recent_syms]
                 if not unconcentrated:
@@ -377,6 +377,7 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
                         "entry_fii": best.get("fii", 0),
                     }
                     acct["status"] = f"EN_POSICION ({best['symbol']} {best.get('side', 'LONG')})"
+                    sym_counts[best["symbol"]] = sym_counts.get(best["symbol"], 0) + 1
                     cycle_entries += 1
             else:
                 acct["status"] = "BUSCANDO"
@@ -395,7 +396,9 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
     matrix["last_cycle_time"] = now_str
     matrix["accounts"] = accounts
 
-    _save_matrix(matrix)
+    has_open_pos = any(isinstance(a.get("position"), dict) and a["position"].get("symbol") for a in accounts)
+    if _needs_reinit or cycle_entries > 0 or cycle_exits_win > 0 or cycle_exits_loss > 0 or has_open_pos or not os.path.exists(MATRIX_FILE):
+        _save_matrix(matrix)
 
     # ── ALIMENTAR EL LEARNING ENGINE CON DATOS DE SIMULACIONES ───────────────
     if new_history_entries:
@@ -507,17 +510,19 @@ def _feed_learning_engine(new_entries: list):
         sims = sims[-30:]
         mem["history"] = real + sims
 
-        # Actualizar stats globales
-        wins = len([h for h in mem["history"] if h.get("result") == "WIN"])
-        losses = len([h for h in mem["history"] if h.get("result") == "LOSS"])
-        total = wins + losses
-        mem["stats"] = {
-            "total_trades": total,
-            "wins": wins,
-            "losses": losses,
-            "win_rate_pct": round(wins / max(total, 1) * 100, 2),
-            "total_pnl_usd": round(sum(h.get("pnl_usd", 0) for h in mem["history"]), 4)
-        }
+        # Actualizar stats globales estrictamente desde trades REALES (jamás contaminar con simulaciones)
+        real_only = mem.get("real_history") or [h for h in real if h.get("source") == "REAL"]
+        if real_only:
+            wins = len([h for h in real_only if h.get("result") == "WIN"])
+            losses = len([h for h in real_only if h.get("result") == "LOSS"])
+            total = wins + losses
+            mem["stats"] = {
+                "total_trades": total,
+                "wins": wins,
+                "losses": losses,
+                "win_rate_pct": round(wins / max(total, 1) * 100, 2),
+                "total_pnl_usd": round(sum(float(h.get("pnl_usd", 0) or 0) for h in real_only), 4)
+            }
 
         with open(MEMORY_FILE, "w", encoding="utf-8") as f:
             json.dump(mem, f, ensure_ascii=False, indent=2)

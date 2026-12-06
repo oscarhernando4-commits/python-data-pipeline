@@ -238,8 +238,8 @@ def compute_trade_exit_decision(
 
     if setup == "DECOUPLED_LEADER":
         eff_sl = float(sl_pct) if sl_pct is not None else -max(1.20, min(2.80, round(atr * 1.6, 2)))
-        eff_tp = float(tp_pct) if tp_pct is not None else max(2.20, min(5.00, round(atr * 2.8, 2)))
-        eff_max_h = float(max_hold_hours or 20.0)
+        eff_tp = float(tp_pct) if tp_pct is not None else 6.00
+        eff_max_h = float(max_hold_hours or 24.0)
         high_trig, low_trig = 2.00, 1.40
         high_floor = round(highest_pnl_pct * 0.72, 4)
         low_floor = round(max(0.80, highest_pnl_pct - 0.60), 4)
@@ -318,8 +318,8 @@ def evaluate_asset_signal(
     s4 = len(sym_4h["c"]) - 1
     bi = len(btc_1h["c"]) - 1
 
-    # Skip stale symbol feeds lagging BTC bar close
-    if abs(sym_1h["ts"][si] - btc_1h["ts"][bi]) > 3600000:
+    # Skip stale symbol feeds whose last closed 1H bar timestamp diverges from BTC
+    if int(sym_1h["ts"][si]) != int(btc_1h["ts"][bi]):
         return None
 
     atr = float(sym_1h["atr"][si])
@@ -401,7 +401,8 @@ def evaluate_asset_signal(
             prev_hi = max(sym_1h["h"][si - 12:si])
             if (
                 sym_1h["c"][si] > prev_hi
-                and rs24 >= 0.050
+                and rs24 >= 0.040
+                and rs8 >= 0.015
                 and sym_1h["vs"][si] >= 1.40
                 and sym_1h["tbuy"][si] >= 56.0
                 and sym_1h["rsi"][si] <= 70.0
@@ -438,6 +439,47 @@ def evaluate_asset_signal(
             res_rec = _eval_rs_breakout("EARLY_RECOVERY", vs_min=1.35, tbuy_min=56.0, rs8_min=0.015, rs24_min=0.020)
             if res_rec:
                 return res_rec
+
+    # 2c. BULL_PULLBACK FALLBACK: Healthy EMA21 retest in bull/recovering tape (ranked strictly below breakouts)
+    b4_pb = len(btc_4h["c"]) - 1
+    if (
+        macro["is_bull"]
+        or (not macro["is_bear"] and btc_4h["e21"][b4_pb] > btc_4h["e50"][b4_pb])
+    ) and _not_cooled("LONG"):
+        if (
+            sym_4h["e21"][s4] > sym_4h["e50"][s4]
+            and sym_1h["e21"][si] > sym_1h["e50"][si]
+            and sym_1h["obv"][si] > sym_1h["obv"][si - 6]
+            and sym_1h["l"][si] <= sym_1h["e21"][si] * 1.004
+            and sym_1h["c"][si] > sym_1h["e21"][si]
+            and sym_1h["c"][si] > sym_1h["o"][si]
+            and 40.0 <= sym_1h["rsi"][si] <= 58.0
+            and sym_1h["tbuy"][si] >= 56.0
+            and sym_1h["vs"][si] >= 1.25
+            and rs24 >= 0.015
+        ):
+            ex = compute_trade_exit_decision(0.0, 0.0, atr, 0.0, setup="RS_BREAK")
+            rank = rs24 * 100.0 - 100.0
+            score = int(max(82, min(95, 82 + rs24 * 100 + max(0.0, sym_1h["tbuy"][si] - 56.0) * 0.4)))
+            return {
+                "symbol": symbol,
+                "side": "LONG",
+                "setup": "BULL_PULLBACK",
+                "score": score,
+                "quant_rank": round(rank, 4),
+                "price": round(sym_1h["c"][si], 8),
+                "atr_pct": round(atr, 4),
+                "sl_pct": ex["sl_pct"],
+                "tp_pct": ex["tp_pct"],
+                "max_hold_hours": ex["max_hold_hours"],
+                "rs_8h_pct": round(rs8 * 100.0, 2),
+                "rs_24h_pct": round(rs24 * 100.0, 2),
+                "rsi_1h": round(sym_1h["rsi"][si], 2),
+                "vol_surge": round(sym_1h["vs"][si], 2),
+                "taker_buy_pct": round(sym_1h["tbuy"][si], 2),
+                "obv_rising": True,
+                "macro_regime": macro["regime"],
+            }
 
     # 3. BEAR CRASH: Weak Laggard 8H Breakdown (Futures SHORT capped strictly at atr <= 2.30%)
     if allow_short and atr <= 2.30 and macro["is_bear"] and _not_cooled("SHORT"):

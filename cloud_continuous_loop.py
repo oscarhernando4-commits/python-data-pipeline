@@ -71,9 +71,9 @@ def sleep_with_micro_heartbeat(sleep_secs: int):
                     _btc_cls = [float(k[4]) for k in _btc_kl]
                     _btc_rsi_now = _crsi(_btc_cls)
                     _btc_px_now = _btc_cls[-1]
-                    _prev_btc_rsi = getattr(sleep_with_micro_heartbeat, "_last_btc_rsi", 30.0)
+                    _prev_btc_rsi = getattr(sleep_with_micro_heartbeat, "_last_btc_rsi", None)
                     sleep_with_micro_heartbeat._last_btc_rsi = _btc_rsi_now
-                    if _btc_rsi_now >= 42.0 and _prev_btc_rsi < 42.0:
+                    if _prev_btc_rsi is not None and _btc_rsi_now >= 42.0 and _prev_btc_rsi < 42.0:
                         print(f"\n🟢 [BTC RECOVERY DETECTOR] ¡BTC RSI cruzó 42 al ALZA! ({_prev_btc_rsi:.1f} → {_btc_rsi_now:.1f}) @ ${_btc_px_now:,.0f}", flush=True)
                         print("⚡ Rompiendo sleep anticipadamente — capturando PRIMEROS SETUPS del rebote...\n", flush=True)
                         break
@@ -149,6 +149,9 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
         
         try:
             hb = api_connector.quick_position_heartbeat()
+            if hb == "EXIT":
+                print(f"\n🎯 [OPERACIÓN FINALIZADA TRAS {tick}s] Salida confirmada en vivo. Liberando radar inmediatamente...", flush=True)
+                break
             if not hb or not isinstance(hb, dict) or not hb.get("symbol"):
                 _consecutive_no_pos += 1
                 if _consecutive_no_pos >= 3:
@@ -240,8 +243,30 @@ def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = Fal
         except Exception:
             pass
 
-        # Add and commit state files
-        subprocess.run(["git", "add", "real_money_account.json", "top_100_pairs.json", "dynamic_thresholds.json", "proxy_state.json", "gemini_key_state.json", "trade_memory.json", "matrix_100_simulations.json", "intelligence_matrix.json", "quant_intelligence.db", "latest_ai_verdict.json"], check=False, timeout=5, env=_env)
+        # Add JSON runtime state files cleanly; stage SQLite only when trades/size changed meaningfully
+        add_files = [
+            "real_money_account.json", "top_100_pairs.json", "dynamic_thresholds.json",
+            "proxy_state.json", "gemini_key_state.json", "trade_memory.json",
+            "matrix_100_simulations.json", "intelligence_matrix.json", "latest_ai_verdict.json",
+        ]
+        try:
+            import sqlite3 as _sq
+            if os.path.exists("quant_intelligence.db"):
+                _conn = _sq.connect("quant_intelligence.db", timeout=5.0)
+                _rc = _conn.execute("SELECT COUNT(*) FROM real_trades").fetchone()[0]
+                _sc = _conn.execute("SELECT COUNT(*) FROM sim_trades").fetchone()[0]
+                _conn.close()
+                _db_sz = os.path.getsize("quant_intelligence.db")
+                _prev_sig = getattr(run_git_push_sync, "_last_db_sig", None)
+                _shrank = bool(_prev_sig and (_prev_sig[2] - _db_sz) > 1048576)
+                if _prev_sig is None or _rc != _prev_sig[0] or _shrank or force or cycle_num == total_cycles or abs(_sc - _prev_sig[1]) >= 25:
+                    add_files.append("quant_intelligence.db")
+                    run_git_push_sync._last_db_sig = (_rc, _sc, _db_sz)
+        except Exception:
+            if force or cycle_num == total_cycles:
+                add_files.append("quant_intelligence.db")
+
+        subprocess.run(["git", "add"] + add_files, check=False, timeout=5, env=_env)
         status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, timeout=5, env=_env)
         if status.stdout.strip():
             msg = f"chore: live sync [Cycle {cycle_num}/{total_cycles}] [{now_utc}]"
@@ -312,26 +337,39 @@ def main():
         except Exception:
             pass
 
-        # Hot-reload modules so any pulled git improvements take effect immediately
+        # Selective SHA256 hot-reload ONLY when git pull updated .py modules (preserves in-memory caches)
         try:
+            import hashlib as _hl
             import api_connector
-            import adaptive_asset_dna
-            import quant_database
-            import asset_dna_predictive_engine
-            import multi_timeframe_analyzer
-            import llm_router
-            import data_fetcher
-            import pipeline_processor
-            import macro_mcp_gateway
-            importlib.reload(adaptive_asset_dna)
-            importlib.reload(quant_database)
-            importlib.reload(asset_dna_predictive_engine)
-            importlib.reload(api_connector)
-            importlib.reload(multi_timeframe_analyzer)
-            importlib.reload(llm_router)
-            importlib.reload(data_fetcher)
-            importlib.reload(pipeline_processor)
-            importlib.reload(macro_mcp_gateway)
+            if not hasattr(main, "_py_hashes"):
+                main._py_hashes = {}
+            reload_order = [
+                "quant_edge_engine", "quant_database", "time_series_memory",
+                "learning_engine", "orderbook_analyzer", "adaptive_asset_dna",
+                "asset_dna_predictive_engine", "multi_timeframe_analyzer",
+                "api_connector", "data_fetcher", "macro_mcp_gateway",
+                "llm_router", "simulation_engine", "auto_tune_thresholds",
+                "pipeline_processor",
+            ]
+            reloaded_names = []
+            for mod_name in reload_order:
+                mod_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{mod_name}.py")
+                if not os.path.exists(mod_path):
+                    continue
+                with open(mod_path, "rb") as _mf:
+                    digest = _hl.sha256(_mf.read()).hexdigest()
+                prev_digest = main._py_hashes.get(mod_name)
+                if prev_digest is None:
+                    main._py_hashes[mod_name] = digest
+                elif prev_digest != digest:
+                    mod_obj = sys.modules.get(mod_name)
+                    if mod_obj is None:
+                        mod_obj = importlib.import_module(mod_name)
+                    importlib.reload(mod_obj)
+                    main._py_hashes[mod_name] = digest
+                    reloaded_names.append(mod_name)
+            if reloaded_names:
+                print(f"♻️ [HOT-RELOAD SELECTIVO] Módulos actualizados: {', '.join(reloaded_names)}", flush=True)
         except Exception as e:
             print(f"⚠️ Reload note: {e}", flush=True)
 
@@ -413,9 +451,10 @@ def main():
         # Step 3: Lightweight periodic state sync to GitHub (every 10 cycles)
         run_git_push_sync(cycle, total_cycles)
         
-        # Step 4: Sleep until next clock boundary with 1s radar heartbeat
-        if cycle < total_cycles and time.time() < job_deadline_ts:
-            sleep_secs = min(sleep_until_next_boundary(sleep_interval_secs), max(5, int(job_deadline_ts - time.time())))
+        # Step 4: Sleep until next clock boundary with 1s radar heartbeat (respect float deadline cleanly)
+        rem_deadline = job_deadline_ts - time.time()
+        if cycle < total_cycles and rem_deadline > 5.0:
+            sleep_secs = min(sleep_until_next_boundary(sleep_interval_secs), max(5, int(rem_deadline)))
             target_time = datetime.fromtimestamp(time.time() + sleep_secs).strftime("%H:%M:%S")
             print(f"⏳ [Ciclo {cycle}] Completado. Esperando {sleep_secs}s hasta la marca en punto ({target_time}) para el Ciclo {cycle+1}...", flush=True)
             sleep_with_micro_heartbeat(sleep_secs)

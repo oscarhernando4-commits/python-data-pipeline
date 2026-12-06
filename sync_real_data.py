@@ -25,22 +25,23 @@ def get_real_account_info():
     
     req = urllib.request.Request(url, headers={'X-MBX-APIKEY': API_KEY, 'User-Agent': 'Mozilla/5.0'})
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=8) as response:
             return json.loads(response.read().decode())
     except Exception as e:
         print(f"Error fetching real account info: {e}")
         return None
 
 def get_ticker_prices():
-    url = f"{BASE_URL}/api/v3/ticker/price"
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    try:
-        with urllib.request.urlopen(req) as response:
-            data = json.loads(response.read().decode())
-            return {item['symbol']: float(item['price']) for item in data}
-    except Exception as e:
-        print(f"Error fetching ticker prices: {e}")
-        return {}
+    for base in ("https://data-api.binance.vision", "https://api1.binance.com", BASE_URL):
+        url = f"{base}/api/v3/ticker/price"
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as response:
+                data = json.loads(response.read().decode())
+                return {item['symbol']: float(item['price']) for item in data}
+        except Exception:
+            continue
+    return {}
 
 def update_obsidian_with_real_binance_data():
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

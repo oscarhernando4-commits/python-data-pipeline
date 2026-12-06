@@ -13,90 +13,107 @@ import time
 from datetime import datetime, timezone
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "quant_intelligence.db")
+QE_REAL_EPOCH_MS = 1795737600000  # 2026-11-27 00:00:00 UTC (QuantEdge v1.0 deploy)
+QE_SIM_EPOCH_MS = 1796216400000   # 2026-12-02 13:00:00 UTC (QE_4.1 clean simulation epoch)
+_DB_INIT_DONE = False
 
 def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA busy_timeout=10000;")
     return conn
 
-def init_db():
-    conn = get_db_connection()
-    cur = conn.cursor()
-    
-    # 1. Tabla de Operaciones Reales (R-01)
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS real_trades (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp_utc TEXT,
-        timestamp_ms INTEGER,
-        symbol TEXT,
-        side TEXT,
-        entry_price REAL,
-        exit_price REAL,
-        pnl_pct REAL,
-        pnl_usd REAL,
-        result TEXT,
-        exit_reason TEXT,
-        score INTEGER,
-        fii INTEGER,
-        rsi_15m REAL,
-        vol_surge REAL,
-        obv_trend TEXT,
-        btc_regime TEXT,
-        notes TEXT
-    )
-    """)
-    
-    # 2. Tabla de Operaciones Simuladas (1000 cuentas geneticas)
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS sim_trades (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp_ms INTEGER,
-        account_id TEXT,
-        group_id INTEGER,
-        group_name TEXT,
-        symbol TEXT,
-        entry_price REAL,
-        exit_price REAL,
-        pnl_pct REAL,
-        pnl_usd REAL,
-        result TEXT,
-        exit_reason TEXT,
-        hold_min REAL,
-        min_score INTEGER,
-        min_fii INTEGER
-    )
-    """)
-    
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_real_symbol ON real_trades(symbol)")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_real_result ON real_trades(result)")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_group ON sim_trades(group_id)")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_symbol ON sim_trades(symbol)")
-    
-    # 3. Tabla de Perfiles de ADN por Criptomoneda (Auto-Aprendizaje Específico)
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS crypto_dna_profiles (
-        symbol TEXT PRIMARY KEY,
-        sector TEXT,
-        historical_trades INTEGER DEFAULT 0,
-        wins INTEGER DEFAULT 0,
-        losses INTEGER DEFAULT 0,
-        win_rate_pct REAL DEFAULT 50.0,
-        net_pnl_usd REAL DEFAULT 0.0,
-        avg_peak_gain_pct REAL DEFAULT 1.0,
-        recommended_target_pct REAL DEFAULT 0.90,
-        recommended_sl_pct REAL DEFAULT -4.0,
-        avg_hold_mins REAL DEFAULT 45.0,
-        dna_tier TEXT DEFAULT 'BALANCED',
-        last_updated_utc TEXT
-    )
-    """)
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_dna_tier ON crypto_dna_profiles(dna_tier)")
-    
-    conn.commit()
-    conn.close()
+def init_db(force: bool = False):
+    global _DB_INIT_DONE
+    if _DB_INIT_DONE and not force:
+        return
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        # 1. Tabla de Operaciones Reales (R-01)
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS real_trades (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp_utc TEXT,
+            timestamp_ms INTEGER,
+            symbol TEXT,
+            side TEXT,
+            entry_price REAL,
+            exit_price REAL,
+            pnl_pct REAL,
+            pnl_usd REAL,
+            result TEXT,
+            exit_reason TEXT,
+            score INTEGER,
+            fii INTEGER,
+            rsi_15m REAL,
+            vol_surge REAL,
+            obv_trend TEXT,
+            btc_regime TEXT,
+            notes TEXT
+        )
+        """)
+
+        # 2. Tabla de Operaciones Simuladas (100 cuentas geneticas QE_4.1)
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS sim_trades (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp_ms INTEGER,
+            account_id TEXT,
+            group_id INTEGER,
+            group_name TEXT,
+            symbol TEXT,
+            entry_price REAL,
+            exit_price REAL,
+            pnl_pct REAL,
+            pnl_usd REAL,
+            result TEXT,
+            exit_reason TEXT,
+            hold_min REAL,
+            min_score INTEGER,
+            min_fii INTEGER
+        )
+        """)
+
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_real_symbol ON real_trades(symbol)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_real_result ON real_trades(result)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_real_sym_ts ON real_trades(symbol, timestamp_ms)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_group ON sim_trades(group_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_symbol ON sim_trades(symbol)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_ts ON sim_trades(timestamp_ms)")
+
+        # 3. Tabla de Perfiles de ADN por Criptomoneda
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS crypto_dna_profiles (
+            symbol TEXT PRIMARY KEY,
+            sector TEXT,
+            historical_trades INTEGER DEFAULT 0,
+            wins INTEGER DEFAULT 0,
+            losses INTEGER DEFAULT 0,
+            win_rate_pct REAL DEFAULT 50.0,
+            net_pnl_usd REAL DEFAULT 0.0,
+            avg_peak_gain_pct REAL DEFAULT 1.0,
+            recommended_target_pct REAL DEFAULT 0.90,
+            recommended_sl_pct REAL DEFAULT -4.0,
+            avg_hold_mins REAL DEFAULT 45.0,
+            dna_tier TEXT DEFAULT 'BALANCED',
+            last_updated_utc TEXT
+        )
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_dna_tier ON crypto_dna_profiles(dna_tier)")
+
+        conn.commit()
+        _DB_INIT_DONE = True
+    finally:
+        if conn is not None:
+            conn.close()
 
 def log_real_trade(symbol, side, entry_price, exit_price, pnl_usd, result, exit_reason="", context=None):
+    conn = None
     try:
         init_db()
         side_up = (side or "LONG").upper()
@@ -110,7 +127,7 @@ def log_real_trade(symbol, side, entry_price, exit_price, pnl_usd, result, exit_
         ctx = context or {}
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         ts_ms = int(time.time() * 1000)
-        
+
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("""
@@ -127,13 +144,16 @@ def log_real_trade(symbol, side, entry_price, exit_price, pnl_usd, result, exit_
             ctx.get("btc_regime", "NORMAL"), ctx.get("notes", "")
         ))
         conn.commit()
-        conn.close()
     except Exception as e:
         print(f"Error logging real trade: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
 
 def log_sim_trades_batch(new_entries):
     if not new_entries:
         return
+    conn = None
     try:
         init_db()
         conn = get_db_connection()
@@ -165,24 +185,26 @@ def log_sim_trades_batch(new_entries):
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, batch)
         conn.commit()
-        conn.close()
     except Exception as e:
         print(f"Error logging sim batch: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
 
 def get_symbol_win_rate(symbol: str) -> dict:
+    conn = None
     try:
         init_db()
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("""
-        SELECT 
+        SELECT
             COUNT(*) as total,
             SUM(CASE WHEN result = 'WIN' THEN 1 ELSE 0 END) as wins,
             SUM(pnl_usd) as net_pnl
-        FROM sim_trades WHERE symbol = ?
-        """, (symbol.upper(),))
+        FROM sim_trades WHERE symbol = ? AND timestamp_ms >= ?
+        """, (symbol.upper(), QE_SIM_EPOCH_MS))
         row = cur.fetchone()
-        conn.close()
         if row and row["total"] > 0:
             total = row["total"]
             wins = row["wins"] or 0
@@ -195,6 +217,9 @@ def get_symbol_win_rate(symbol: str) -> dict:
             }
     except Exception:
         pass
+    finally:
+        if conn is not None:
+            conn.close()
     return {"symbol": symbol.upper(), "total_trades": 0, "wins": 0, "win_rate_pct": 50.0, "net_pnl": 0.0}
 
 def export_intelligence_matrix() -> dict:
@@ -243,19 +268,19 @@ def export_intelligence_matrix() -> dict:
             elif r["win_rate"] < 40.0 and r["total"] >= 2:
                 matrix_data["blacklisted_tokens"].append(token_info)
                 
-        # Total global simulado
-        cur.execute("SELECT COUNT(*), SUM(CASE WHEN result = 'WIN' THEN 1 ELSE 0 END) FROM sim_trades")
+        # Total global simulado (era QE_4.1)
+        cur.execute("SELECT COUNT(*), SUM(CASE WHEN result = 'WIN' THEN 1 ELSE 0 END) FROM sim_trades WHERE timestamp_ms >= ?", (QE_SIM_EPOCH_MS,))
         tot_row = cur.fetchone()
         if tot_row and tot_row[0] > 0:
             matrix_data["total_sim_trades"] = tot_row[0]
             matrix_data["global_sim_wr"] = round((tot_row[1] or 0) / tot_row[0] * 100.0, 1)
-            
-        # Total global real
-        cur.execute("SELECT COUNT(*) FROM real_trades")
+
+        # Total global real (era QuantEdge)
+        cur.execute("SELECT COUNT(*) FROM real_trades WHERE timestamp_ms >= ?", (QE_REAL_EPOCH_MS,))
         rt_row = cur.fetchone()
         if rt_row:
             matrix_data["total_real_trades"] = rt_row[0]
-            
+
         conn.close()
         
         out_path = os.path.join(os.path.dirname(__file__), "intelligence_matrix.json")
@@ -268,67 +293,35 @@ def export_intelligence_matrix() -> dict:
 
 def is_symbol_in_quarantine(symbol: str) -> tuple:
     """
-    🛡️ CUARENTENA ANTI-REINCIDENCIA UNIVERSAL (SÚPER-CEREBRO 6.0):
-    1. Si cerró en LOSS en las últimas 24h -> Bloqueada 24 horas.
-    2. Si cerró en WIN en las últimas 12h -> Bloqueada 12 horas para NO recomprar
-       la misma moneda en la cima tras haber cosechado.
-    Retorna (is_quarantined: bool, reason: str).
+    Cuarentena limpia basada únicamente en real_trades de la era QuantEdge (>= Nov 27 UTC):
+    - SIN veto post-WIN (los líderes ganadores pueden continuar en siguientes velas).
+    - SIN veto cruzado tras 1 sola pérdida (el cooldown direccional de 18h vive en api_connector).
+    - Bloquea 48h solo si acumula >= 2 pérdidas reales recientes en las últimas 48h.
     """
     sym = symbol.upper()
+    conn = None
     try:
         init_db()
         conn = get_db_connection()
         cur = conn.cursor()
         now = time.time()
-        
-        # 1. Chequeo de RACHA DE PÉRDIDAS (Si los últimos 2 trades terminaron en LOSS -> Cuarentena 72H):
+        cutoff_48h = max(QE_REAL_EPOCH_MS, int((now - 172800) * 1000))
+
         cur.execute("""
         SELECT result, timestamp_ms, pnl_pct FROM real_trades
-        WHERE symbol = ?
-        ORDER BY timestamp_ms DESC LIMIT 2
-        """, (sym,))
-        last_two = cur.fetchall()
-        if len(last_two) >= 2 and all(r["result"] == "LOSS" for r in last_two):
-            cutoff_multi_loss = int((now - 259200) * 1000)
-            most_recent_ms = last_two[0]["timestamp_ms"]
-            if most_recent_ms >= cutoff_multi_loss:
-                hours_ago = round((now - (most_recent_ms / 1000)) / 3600, 1)
-                conn.close()
-                return True, f"🚫 CUARENTENA MULTI-LOSS 72H: {sym} tiene 2 pérdidas consecutivas en sus últimos trades. Vetado por 72h ({hours_ago}h transcurridas)."
-
-        # 2. Chequeo de LOSS reciente estándar (24h)
-        cutoff_loss = int((now - 86400) * 1000)
-        cur.execute("""
-        SELECT timestamp_ms, pnl_pct, pnl_usd, result
-        FROM real_trades
         WHERE symbol = ? AND result = 'LOSS' AND timestamp_ms >= ?
-        ORDER BY timestamp_ms DESC LIMIT 1
-        """, (sym, cutoff_loss))
-        row_loss = cur.fetchone()
-        
-        if row_loss:
-            hours_ago = round((now - (row_loss["timestamp_ms"] / 1000)) / 3600, 1)
-            conn.close()
-            return True, f"🚫 CUARENTENA LOSS 24H: {sym} cerró en LOSS hace {hours_ago}h (PnL: {row_loss['pnl_pct']:+.2f}%). Vetado para evitar pérdidas dobles."
-
-        # 3. Chequeo de WIN reciente (3h cooldown anti-recompra inmediata en la cima)
-        cutoff_win = int((now - 10800) * 1000)
-        cur.execute("""
-        SELECT timestamp_ms, pnl_pct, pnl_usd, result
-        FROM real_trades
-        WHERE symbol = ? AND result = 'WIN' AND timestamp_ms >= ?
-        ORDER BY timestamp_ms DESC LIMIT 1
-        """, (sym, cutoff_win))
-        row_win = cur.fetchone()
-        conn.close()
-        
-        if row_win:
-            hours_ago = round((now - (row_win["timestamp_ms"] / 1000)) / 3600, 1)
-            return True, f"❄️ COOLDOWN POST-WIN 3H: {sym} ganó hace {hours_ago}h. Esperando enfriamiento para no recomprar en la cima."
-
+        ORDER BY timestamp_ms DESC
+        """, (sym, cutoff_48h))
+        losses_48h = cur.fetchall()
+        if len(losses_48h) >= 2:
+            hours_ago = round((now - (losses_48h[0]["timestamp_ms"] / 1000.0)) / 3600.0, 1)
+            return True, f"🚫 CUARENTENA MULTI-LOSS 48H: {sym} acumula {len(losses_48h)} pérdidas reales recientes (última hace {hours_ago}h)."
     except Exception:
         pass
-        
+    finally:
+        if conn is not None:
+            conn.close()
+
     return False, ""
 
 def get_crypto_dna_profile(symbol: str) -> dict:
@@ -336,17 +329,20 @@ def get_crypto_dna_profile(symbol: str) -> dict:
     Retorna el perfil fenotípico de ADN aprendido para una criptomoneda específica.
     Si aún no tiene historial suficiente, infiere parámetros inteligentes basados en su sector.
     """
+    conn = None
     try:
         init_db()
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("SELECT * FROM crypto_dna_profiles WHERE symbol = ?", (symbol.upper(),))
         row = cur.fetchone()
-        conn.close()
         if row:
             return dict(row)
     except Exception:
         pass
+    finally:
+        if conn is not None:
+            conn.close()
     
     clean_sym = symbol.upper().replace("USDT", "")
     try:
@@ -400,9 +396,18 @@ def compile_all_dna_profiles():
             ON CONFLICT(symbol) DO NOTHING
             """, (sym, sec, now_str))
 
-        # 2. Estadísticas PURAS de operaciones reales (Máxima prioridad inviolable)
+        # Resetear estadísticas heredadas antes de recalcular sobre la era limpia QuantEdge
         cur.execute("""
-        SELECT 
+        UPDATE crypto_dna_profiles
+        SET historical_trades = 0, wins = 0, losses = 0, win_rate_pct = 50.0,
+            net_pnl_usd = 0.0, avg_peak_gain_pct = 1.0, recommended_target_pct = 0.85,
+            recommended_sl_pct = -4.0, avg_hold_mins = 45.0, dna_tier = 'BALANCED',
+            last_updated_utc = ?
+        """, (now_str,))
+
+        # 2. Estadísticas PURAS de operaciones reales QuantEdge (>= Nov 27 UTC)
+        cur.execute("""
+        SELECT
             symbol,
             COUNT(*) as total,
             SUM(CASE WHEN result = 'WIN' THEN 1 ELSE 0 END) as wins,
@@ -410,13 +415,14 @@ def compile_all_dna_profiles():
             SUM(pnl_usd) as net_pnl,
             AVG(CASE WHEN pnl_pct > 0 THEN pnl_pct ELSE NULL END) as avg_win
         FROM real_trades
+        WHERE timestamp_ms >= ?
         GROUP BY symbol
-        """)
+        """, (QE_REAL_EPOCH_MS,))
         real_stats_map = {r["symbol"].upper(): dict(r) for r in cur.fetchall()}
 
-        # 3. Agrupar estadísticas por símbolo combinando real y simulado como fallback
+        # 3. Agrupar estadísticas limpias (real >= Nov 27 + sim QE_4.1 >= Dec 02)
         cur.execute("""
-        SELECT 
+        SELECT
             symbol,
             COUNT(*) as total,
             SUM(CASE WHEN result = 'WIN' THEN 1 ELSE 0 END) as wins,
@@ -425,12 +431,12 @@ def compile_all_dna_profiles():
             AVG(CASE WHEN pnl_pct > 0 THEN pnl_pct ELSE NULL END) as avg_win,
             AVG(hold_min) as avg_hold
         FROM (
-            SELECT symbol, result, pnl_usd, pnl_pct, 45.0 as hold_min FROM real_trades
+            SELECT symbol, result, pnl_usd, pnl_pct, 45.0 as hold_min FROM real_trades WHERE timestamp_ms >= ?
             UNION ALL
-            SELECT symbol, result, pnl_usd, pnl_pct, hold_min FROM sim_trades
+            SELECT symbol, result, pnl_usd, pnl_pct, hold_min FROM sim_trades WHERE timestamp_ms >= ?
         )
         GROUP BY symbol
-        """)
+        """, (QE_REAL_EPOCH_MS, QE_SIM_EPOCH_MS))
         sim_rows = cur.fetchall()
         
         for r in sim_rows:
@@ -503,46 +509,70 @@ def compile_all_dna_profiles():
             ))
             
         conn.commit()
-        conn.close()
     except Exception as e:
         print(f"⚠️ Error compiling DNA profiles: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
 
 def maintain_and_scale_database():
     """
     Mantenimiento y Escalabilidad Infinita en la Nube:
-    1. Asegura que los perfiles fenotípicos de ADN (crypto_dna_profiles) hayan absorbido
-       todas las estadísticas antes de cualquier limpieza.
-    2. Si sim_trades supera los 150,000 registros, recorta las simulaciones antiguas
-       conservando las últimas 50,000 más recientes para que el archivo .db jamás
-       se acerque al límite de 100 MB de GitHub.
-    3. LAS OPERACIONES REALES (real_trades) NUNCA SE BORRAN (permanencia histórica sagrada).
-    4. Ejecuta PRAGMA optimize y VACUUM para mantener el rendimiento en < 2ms por consulta.
+    1. Purga simulaciones pre-QE_4.1 heredadas (< Dec 02 UTC) una sola vez para compactar SQLite.
+    2. Conserva las operaciones reales (real_trades) 100% intactas (nunca se borran).
+    3. Recalcula crypto_dna_profiles limpios y compacta WAL/VACUUM si hubo limpieza.
     """
+    conn = None
     try:
         init_db()
-        compile_all_dna_profiles()
-        
         conn = get_db_connection()
         cur = conn.cursor()
-        
+        vacuum_needed = False
+
+        cur.execute("DELETE FROM sim_trades WHERE timestamp_ms < ?", (QE_SIM_EPOCH_MS,))
+        purged_legacy = cur.rowcount or 0
+        if purged_legacy > 0:
+            conn.commit()
+            vacuum_needed = True
+            print(f"🧹 [Auto-Mantenimiento Nube] Purgadas {purged_legacy} sim_trades pre-QE_4.1 (real_trades 100% preservadas).")
+
         cur.execute("SELECT COUNT(*) FROM sim_trades")
         count = cur.fetchone()[0]
-        
-        if count > 150000:
+
+        if count > 100000:
             cur.execute("""
-            DELETE FROM sim_trades 
+            DELETE FROM sim_trades
             WHERE id NOT IN (
                 SELECT id FROM sim_trades ORDER BY id DESC LIMIT 50000
             )
             """)
             conn.commit()
-            cur.execute("VACUUM")
+            vacuum_needed = True
             print(f"🧹 [Auto-Mantenimiento Nube] Base de datos optimizada: {count} -> 50,000 sim_trades.")
-            
+
         cur.execute("PRAGMA optimize")
+        cur.close()
+        conn.commit()
         conn.close()
+        conn = None
+
+        if vacuum_needed:
+            v_conn = None
+            try:
+                v_conn = sqlite3.connect(DB_PATH, timeout=15.0, isolation_level=None)
+                v_conn.execute("PRAGMA busy_timeout=10000;")
+                v_conn.execute("VACUUM;")
+                v_conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            finally:
+                if v_conn is not None:
+                    v_conn.close()
+
+        compile_all_dna_profiles()
     except Exception as e:
         print(f"⚠️ Error en mantenimiento de base de datos: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
 
 if __name__ == "__main__":
     init_db()

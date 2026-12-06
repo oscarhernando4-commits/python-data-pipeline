@@ -10,11 +10,25 @@ def analyze_order_flow_cvd(symbol: str, limit: int = 100) -> Dict[str, Any]:
     - Computes Trade Speed (trades per second).
     - Determines Buy Absorption vs Sell Pressure near key levels (e.g., MA25).
     """
-    url = f"https://api.binance.com/api/v3/trades?symbol={symbol}&limit={limit}"
+    trades = None
+    for base in (
+        "https://data-api.binance.vision",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api.binance.com",
+    ):
+        try:
+            url = f"{base}/api/v3/trades?symbol={symbol}&limit={limit}"
+            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=4)
+            if res.status_code == 200:
+                parsed = res.json()
+                if isinstance(parsed, list) and len(parsed) >= 5:
+                    trades = parsed
+                    break
+        except Exception:
+            continue
     try:
-        res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
-        if res.status_code == 200:
-            trades = res.json()
+        if trades:
             if len(trades) >= 5:
                 start_time = trades[0]['time']
                 end_time = trades[-1]['time']

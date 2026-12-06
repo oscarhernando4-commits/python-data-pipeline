@@ -6,15 +6,25 @@ import sys
 BASE_URL = 'https://data-api.binance.vision'
 
 def fetch_klines(symbol='BTCUSDT', interval='1h', limit=100):
-    url = f"{BASE_URL}/api/v3/klines?symbol={symbol.upper()}&interval={interval}&limit={limit}"
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    try:
-        with urllib.request.urlopen(req, timeout=5) as response:
-            data = json.loads(response.read().decode())
-    except Exception:
-        data = []
-    
-    if not data or not isinstance(data, list) or len(data) == 0:
+    data = []
+    for base in (
+        'https://data-api.binance.vision',
+        'https://api1.binance.com',
+        'https://api2.binance.com',
+        'https://api.binance.com',
+    ):
+        url = f"{base}/api/v3/klines?symbol={symbol.upper()}&interval={interval}&limit={limit}"
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        try:
+            with urllib.request.urlopen(req, timeout=4) as response:
+                parsed = json.loads(response.read().decode())
+                if parsed and isinstance(parsed, list):
+                    data = parsed
+                    break
+        except Exception:
+            continue
+
+    if not data:
         return [1.0]*10, [1.0]*10, [1.0]*10, [1.0]*10
     
     closes = [float(k[4]) for k in data]
@@ -71,17 +81,23 @@ def calc_bollinger_bands(closes, period=20, num_std=2):
     return sma + (num_std * std_dev), sma, sma - (num_std * std_dev)
 
 def calc_atr(highs, lows, closes, period=14):
+    """Calculate Wilder's smoothed ATR (RMA)."""
     tr_list = [
         max(highs[i] - lows[i], abs(highs[i] - closes[i-1]), abs(lows[i] - closes[i-1]))
         for i in range(1, len(closes))
     ]
     if not tr_list:
         return 0.0
-    return sum(tr_list[-period:]) / min(len(tr_list), period)
+    if len(tr_list) <= period:
+        return sum(tr_list) / len(tr_list)
+    atr_val = sum(tr_list[:period]) / period
+    for tr in tr_list[period:]:
+        atr_val = (atr_val * (period - 1) + tr) / period
+    return atr_val
 
 def analyze_institutional_grade(symbol='BTCUSDT', account_balance=10000.0, risk_percentage=1.0):
-    # Multi-timeframe fetch: 4h (Macro Trend) and 15m (Micro Trigger)
-    closes_4h, highs_4h, lows_4h, _ = fetch_klines(symbol, '4h', 100)
+    # Multi-timeframe fetch: 4h (220 bars for valid EMA200) and 15m (Micro Trigger)
+    closes_4h, highs_4h, lows_4h, _ = fetch_klines(symbol, '4h', 220)
     closes_15m, highs_15m, lows_15m, vols_15m = fetch_klines(symbol, '15m', 100)
     
     current_price = closes_15m[-1]

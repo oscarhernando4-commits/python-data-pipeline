@@ -134,34 +134,46 @@ def update_top_pairs():
     else:
         print("Failed to map any pairs.")
 
+_PERP_1000_ALIASES = {"PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "SHIBUSDT", "BOMEUSDT", "XECUSDT"}
+
+
+def _to_futures_lookup_symbol(symbol: str) -> str:
+    clean_sym = symbol.upper().strip()
+    if not clean_sym.endswith("USDT"):
+        clean_sym = f"{clean_sym}USDT"
+    if clean_sym in _PERP_1000_ALIASES:
+        return f"1000{clean_sym}"
+    return clean_sym
+
+
 def get_binance_institutional_sentiment(symbol):
     """
-    Fetches Binance Official Institutional Sentiment Data:
+    Fetches Binance Official Institutional Sentiment Data across Futures mirrors:
     - Global Long/Short Trader Account Ratio
-    - Top Trader Position Ratio
-    Returns: {"long_account_pct": float, "short_account_pct": float, "long_short_ratio": float, "sentiment_label": str}
     """
     try:
-        clean_sym = symbol.upper().strip()
-        if not clean_sym.endswith("USDT"):
-            clean_sym = f"{clean_sym}USDT"
-        url = f"https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={clean_sym}&period=15m&limit=1"
-        res = requests.get(url, timeout=5)
-        if res.status_code == 200:
-            data = res.json()
-            if data and isinstance(data, list) and len(data) > 0:
-                item = data[0]
-                long_pct = float(item.get("longAccount", 0.5)) * 100.0
-                short_pct = float(item.get("shortAccount", 0.5)) * 100.0
-                ratio = float(item.get("longShortRatio", 1.0))
-                
-                label = "🟢 INSTITUCIONAL MUY ALCISTA (Whales Long)" if ratio >= 1.5 else ("🔴 INSTITUCIONAL BAJISTA (Whales Short)" if ratio <= 0.7 else "⚪ NEUTRAL")
-                return {
-                    "long_account_pct": long_pct,
-                    "short_account_pct": short_pct,
-                    "long_short_ratio": ratio,
-                    "sentiment_label": label
-                }
+        perp_sym = _to_futures_lookup_symbol(symbol)
+        for base in ("https://fapi.binance.com", "https://fapi1.binance.com", "https://fapi2.binance.com", "https://fapi3.binance.com"):
+            try:
+                url = f"{base}/futures/data/globalLongShortAccountRatio?symbol={perp_sym}&period=15m&limit=1"
+                res = requests.get(url, timeout=4)
+                if res.status_code == 200:
+                    data = res.json()
+                    if data and isinstance(data, list) and len(data) > 0:
+                        item = data[0]
+                        long_pct = float(item.get("longAccount", 0.5)) * 100.0
+                        short_pct = float(item.get("shortAccount", 0.5)) * 100.0
+                        ratio = float(item.get("longShortRatio", 1.0))
+
+                        label = "🟢 INSTITUCIONAL MUY ALCISTA (Whales Long)" if ratio >= 1.5 else ("🔴 INSTITUCIONAL BAJISTA (Whales Short)" if ratio <= 0.7 else "⚪ NEUTRAL")
+                        return {
+                            "long_account_pct": long_pct,
+                            "short_account_pct": short_pct,
+                            "long_short_ratio": ratio,
+                            "sentiment_label": label
+                        }
+            except Exception:
+                continue
     except Exception:
         pass
     return {

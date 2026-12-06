@@ -85,7 +85,9 @@ def _fetch_closed_1h_klines(symbol: str, limit: int = 600):
     last_closed_open = ((now_ms // 3600000) - 1) * 3600000
     cached = _QE_1H_CACHE.get(symbol)
     if cached and cached.get("hour_open") == last_closed_open:
-        return cached["ind_1h"], cached["ind_4h"]
+        ind_c1h = cached.get("ind_1h")
+        if ind_c1h and ind_c1h.get("ts") and int(ind_c1h["ts"][-1]) == last_closed_open:
+            return ind_c1h, cached["ind_4h"]
 
     urls = [
         f"https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval=1h&limit={limit}",
@@ -117,13 +119,13 @@ def get_top_pairs():
     except Exception:
         pass
     
-    # Fallback to the classic 30 pairs if file is missing or broken
+    # Fallback to clean 30 active Spot pairs if file is missing or broken
     return [
         "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT",
-        "AVAXUSDT", "LINKUSDT", "DOTUSDT", "MATICUSDT", "LTCUSDT", "BCHUSDT", "UNIUSDT",
+        "AVAXUSDT", "LINKUSDT", "DOTUSDT", "POLUSDT", "LTCUSDT", "BCHUSDT", "UNIUSDT",
         "ATOMUSDT", "ETCUSDT", "XLMUSDT", "FILUSDT", "NEARUSDT", "APTUSDT", "OPUSDT",
-        "ARBUSDT", "LDOUSDT", "INJUSDT", "RNDRUSDT", "TIAUSDT", "SUIUSDT", "SEIUSDT",
-        "ORDIUSDT", "1000PEPEUSDT"
+        "ARBUSDT", "LDOUSDT", "INJUSDT", "RENDERUSDT", "TIAUSDT", "SUIUSDT", "SEIUSDT",
+        "ORDIUSDT", "TAOUSDT"
     ]
 
 TOP_PAIRS = get_top_pairs()
@@ -293,10 +295,7 @@ def run_infinite_trading_matrix_cycle():
     import strategy_engine
     import fundamental_sentinel
     import api_connector
-    
-    matrix = load_live_matrix()
-    accounts = matrix["accounts"]
-    
+
     # 🎯 MODO GUARDIÁN 100% ININTERRUMPIDO EN PRIMER PLANO:
     # Si la cuenta real tiene una posición abierta, SUSPENDER el escaneo del Top 100 y Gemini,
     # y quedarse en un bucle continuo segundo a segundo (T+1s, T+2s, T+3s...) hasta que se cierre la posición.
@@ -440,7 +439,8 @@ def run_infinite_trading_matrix_cycle():
                         volume_surge=mtf_res.get("vol_surge_15m", tech.get("indicators", {}).get("volume_surge_ratio", 1.0)),
                         wyckoff=tech.get("indicators", {}).get("wyckoff_phase", "Sin patron"),
                         news_headline=None,
-                        fear_greed_score=50
+                        fear_greed_score=50,
+                        defer_save=True,
                     )
                 except Exception:
                     pass
@@ -465,6 +465,12 @@ def run_infinite_trading_matrix_cycle():
                     symbol_analysis_map[sym] = data
             except Exception as e:
                 print(f"Concurrent exception for {s}: {e}")
+
+    try:
+        import time_series_memory as _ts_flush
+        _ts_flush.flush_time_series_history()
+    except Exception:
+        pass
 
     # ============================================================
     # 🏛️ FILTROS INSTITUCIONALES: Browniano + Correlación + Arbitraje
@@ -906,7 +912,7 @@ def run_infinite_trading_matrix_cycle():
 
             # Respetar veto explícito de Gemini únicamente si Gemini respondió online y detectó riesgo severo (>=75%)
             ai_offline = (gemini_res.get("confidence", 0) == 0 or "fuera de línea" in str(gemini_res.get("reasoning", "")).lower())
-            explicit_ai_veto = (not is_ai_approved and ai_action == "HOLD" and not ai_offline and gemini_res.get("confidence", 0) >= 80)
+            explicit_ai_veto = (not is_ai_approved and ai_action == "HOLD" and not ai_offline and gemini_res.get("confidence", 0) >= 75)
 
             if explicit_ai_veto:
                 print(f"🔒 [VETO EXPLÍCITO GEMINI] Comité vetó {target_sym} con confianza {gemini_res.get('confidence')}% ({gemini_res.get('reasoning')}). Capital preservado.")
@@ -934,11 +940,11 @@ def run_infinite_trading_matrix_cycle():
     except Exception as e_real:
         print(f"Real trader notice: {e_real}")
 
-    # 🌐 Sincronizar billetera real Spot & Futures en la nube al menos cada 20 minutos
+    # 🌐 Sincronizar billetera real Spot & Futures en la nube cada 60 minutos en reposo
     try:
         _st_sync = api_connector.load_real_account_state()
         _last_sync = float(_st_sync.get("_last_wallet_sync_ts", 0.0) or 0.0)
-        if (time.time() - _last_sync) >= 1200.0 or _st_sync.get("_cached_usdt_free") is None:
+        if (time.time() - _last_sync) >= 3600.0 or _st_sync.get("_cached_usdt_free") is None:
             _st_sync = api_connector.diagnose_full_spot_wallet()
             _st_sync["_last_wallet_sync_ts"] = time.time()
             api_connector.save_real_account_state(_st_sync)

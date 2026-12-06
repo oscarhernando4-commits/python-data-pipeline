@@ -5,8 +5,10 @@ import time
 import json
 import hmac
 import hashlib
+import threading
 import requests
 import tempfile
+from decimal import Decimal, ROUND_DOWN
 from urllib.parse import urlencode
 from datetime import datetime
 
@@ -285,21 +287,64 @@ FIXIE_POOL, FIXIE_ACCOUNTS = get_active_fixie_pool_and_accounts()
 PROXY_STATE_FILE = os.path.join(os.path.dirname(__file__), "proxy_state.json")
 EXECUTION_MODE_FILE = os.path.join(os.path.dirname(__file__), "execution_mode.json")
 
+_PROXY_STATE_LOCK = threading.Lock()
+_SPOT_EXINFO_CACHE = {"ts": 0.0, "symbols": {}}
+SPOT_PUBLIC_MIRRORS = [
+    "https://data-api.binance.vision",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://api.binance.com",
+]
+FAPI_MIRRORS = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+    "https://fapi3.binance.com",
+]
+
+
+def _quantize_by_step(value, step_str: str) -> str:
+    """Floor a positive quantity or price to an exact Binance stepSize/tickSize via Decimal."""
+    d_val = Decimal(str(value or 0))
+    try:
+        d_step = Decimal(str(step_str)) if step_str else Decimal("0.01")
+    except Exception:
+        d_step = Decimal("0.01")
+    if d_step <= 0:
+        d_step = Decimal("0.01")
+    steps = (d_val / d_step).to_integral_value(rounding=ROUND_DOWN)
+    q = (steps * d_step).normalize()
+    s = format(q, "f")
+    if "." in s:
+        s = s.rstrip("0").rstrip(".") or "0"
+    return s
+
+
 def _load_proxy_state():
     """Carga el estado persistente del rotador de proxies."""
-    try:
-        with open(PROXY_STATE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {"current_index": 0, "usage": {}}
+    with _PROXY_STATE_LOCK:
+        try:
+            with open(PROXY_STATE_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {"current_index": 0, "usage": {}}
 
 def _save_proxy_state(state):
-    """Guarda el estado del rotador de proxies."""
-    try:
-        with open(PROXY_STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump(state, f, indent=2, ensure_ascii=False)
-    except Exception:
-        pass
+    """Guarda el estado del rotador de proxies de forma atómica y thread-safe."""
+    with _PROXY_STATE_LOCK:
+        try:
+            d = os.path.dirname(os.path.abspath(PROXY_STATE_FILE))
+            fd, tmp_p = tempfile.mkstemp(dir=d, prefix=".proxy_", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_p, PROXY_STATE_FILE)
+        except Exception:
+            try:
+                with open(PROXY_STATE_FILE, "w", encoding="utf-8") as f:
+                    json.dump(state, f, indent=2, ensure_ascii=False)
+            except Exception:
+                pass
 
 def get_execution_mode():
     """Lee el modo de ejecución actual: 'local' o 'cloud'."""
@@ -325,41 +370,52 @@ def set_execution_mode(mode):
     print(f"🔄 Modo de ejecución cambiado a: {emoji}")
 
 def get_proxy_with_index():
-    """Return (proxy_index, proxies_dict) using round-robin pool excluding exhausted accounts."""
-    state = _load_proxy_state()
-    idx = state.get("current_index", 9) % len(FIXIE_POOL)
+    """Return (proxy_index, proxies_dict) using thread-safe round-robin excluding exhausted accounts."""
+    with _PROXY_STATE_LOCK:
+        try:
+            with open(PROXY_STATE_FILE, "r", encoding="utf-8") as f:
+                state = json.load(f)
+        except Exception:
+            state = {"current_index": 0, "usage": {}}
 
-    exhausted = state.get("exhausted", {})
-    current_month = datetime.now().strftime("%Y-%m")
-    last_exhaust_month = state.get("last_exhaust_month", "")
-    if current_month != last_exhaust_month and exhausted:
-        print(f"🔄 [FIXIE AUTO-RENOVACIÓN] Nuevo mes detectado ({current_month}). Reactivando las {len(exhausted)} cuentas Fixie pausadas.")
-        exhausted = {}
-        state["exhausted"] = {}
-        state["last_exhaust_month"] = current_month
-        _save_proxy_state(state)
+        idx = state.get("current_index", 9) % len(FIXIE_POOL)
+        exhausted = state.get("exhausted", {})
+        current_month = datetime.now().strftime("%Y-%m")
+        last_exhaust_month = state.get("last_exhaust_month", "")
+        if current_month != last_exhaust_month and exhausted:
+            print(f"🔄 [FIXIE AUTO-RENOVACIÓN] Nuevo mes detectado ({current_month}). Reactivando las {len(exhausted)} cuentas Fixie pausadas.")
+            exhausted = {}
+            state["exhausted"] = {}
+            state["last_exhaust_month"] = current_month
 
-    exhausted_indices = set(exhausted.get("indices", []))
-    attempts = 0
-    while idx in exhausted_indices and attempts < len(FIXIE_POOL):
-        idx = (idx + 1) % len(FIXIE_POOL)
-        attempts += 1
+        exhausted_indices = set(exhausted.get("indices", []))
+        attempts = 0
+        while idx in exhausted_indices and attempts < len(FIXIE_POOL):
+            idx = (idx + 1) % len(FIXIE_POOL)
+            attempts += 1
 
-    if attempts >= len(FIXIE_POOL):
-        print("⚠️ [FIXIE] TODAS las cuentas agotadas. Forzando reset de emergencia...")
-        exhausted_indices = set()
-        state["exhausted"] = {}
-        idx = 9
+        if attempts >= len(FIXIE_POOL):
+            print("⚠️ [FIXIE] TODAS las cuentas agotadas. Forzando reset de emergencia...")
+            exhausted_indices = set()
+            state["exhausted"] = {}
+            idx = 9
 
-    url = FIXIE_POOL[idx]
-    state["current_index"] = (idx + 1) % len(FIXIE_POOL)
-    usage = state.setdefault("usage", {})
-    account_name = FIXIE_ACCOUNTS[idx]
-    usage[account_name] = usage.get(account_name, 0) + 1
-    state["last_used"] = account_name
-    state["last_used_time"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    _save_proxy_state(state)
-    return idx, {"http": url, "https": url}
+        url = FIXIE_POOL[idx]
+        state["current_index"] = (idx + 1) % len(FIXIE_POOL)
+        usage = state.setdefault("usage", {})
+        account_name = FIXIE_ACCOUNTS[idx]
+        usage[account_name] = usage.get(account_name, 0) + 1
+        state["last_used"] = account_name
+        state["last_used_time"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            d = os.path.dirname(os.path.abspath(PROXY_STATE_FILE))
+            fd, tmp_p = tempfile.mkstemp(dir=d, prefix=".proxy_", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_p, PROXY_STATE_FILE)
+        except Exception:
+            pass
+        return idx, {"http": url, "https": url}
 
 
 def get_proxy():
@@ -368,17 +424,19 @@ def get_proxy():
     return proxies
 
 
-def _request_with_fixie_retry(method, url, headers=None, params=None, timeout=10, max_proxy_tries=4):
-    """Execute HTTP request rotating across up to max_proxy_tries Fixie accounts on 402/407 or proxy failure."""
+def _request_with_fixie_retry(method, url, headers=None, params=None, timeout=10, max_proxy_tries=4, param_builder=None):
+    """Execute HTTP request across up to max_proxy_tries Fixie accounts, rebuilding fresh params per try."""
     if get_execution_mode() == "local":
-        return requests.request(method, url, headers=headers, params=params, proxies=None, timeout=timeout)
+        req_params = param_builder() if callable(param_builder) else params
+        return requests.request(method, url, headers=headers, params=req_params, proxies=None, timeout=timeout)
 
     last_exc = None
     last_res = None
     for attempt in range(max_proxy_tries):
         idx, proxies = get_proxy_with_index()
+        req_params = param_builder() if callable(param_builder) else params
         try:
-            res = requests.request(method, url, headers=headers, params=params, proxies=proxies, timeout=timeout)
+            res = requests.request(method, url, headers=headers, params=req_params, proxies=proxies, timeout=timeout)
             last_res = res
             if res.status_code in (402, 407):
                 mark_fixie_exhausted(idx)
@@ -387,32 +445,65 @@ def _request_with_fixie_retry(method, url, headers=None, params=None, timeout=10
         except Exception as exc:
             last_exc = exc
             err_s = str(exc).lower()
-            if "402" in err_s or "407" in err_s or "proxy" in err_s:
-                if "402" in err_s or "407" in err_s:
-                    mark_fixie_exhausted(idx)
+            if "402" in err_s or "407" in err_s:
+                mark_fixie_exhausted(idx)
             continue
 
     if last_res is not None:
         return last_res
-    # Last resort direct attempt if every Fixie try raised
     try:
-        return requests.request(method, url, headers=headers, params=params, proxies=None, timeout=timeout)
+        req_params = param_builder() if callable(param_builder) else params
+        return requests.request(method, url, headers=headers, params=req_params, proxies=None, timeout=timeout)
     except Exception:
         if last_exc is not None:
             raise last_exc
         raise
 
+
+def _signed_request_with_fixie_retry(method, url, params=None, timeout=10, max_proxy_tries=4, recv_window=10000):
+    """Sign request with a fresh timestamp on EVERY Fixie retry to prevent -1021 clock drift."""
+    api_k = get_api_key()
+    api_s = get_api_secret()
+    base_params = dict(params or {})
+
+    def _build_signed():
+        p = {**base_params, "recvWindow": recv_window, "timestamp": int(time.time() * 1000)}
+        q = urlencode(p)
+        p["signature"] = hmac.new(api_s.encode("utf-8"), q.encode("utf-8"), hashlib.sha256).hexdigest()
+        return p
+
+    return _request_with_fixie_retry(
+        method,
+        url,
+        headers={"X-MBX-APIKEY": api_k},
+        timeout=timeout,
+        max_proxy_tries=max_proxy_tries,
+        param_builder=_build_signed,
+    )
+
 def mark_fixie_exhausted(account_index):
     """Marks a Fixie account as exhausted (quota depleted). Auto-clears on monthly renewal."""
-    state = _load_proxy_state()
-    exhausted = state.setdefault("exhausted", {})
-    indices = exhausted.setdefault("indices", [])
-    if account_index not in indices:
-        indices.append(account_index)
-        state["last_exhaust_month"] = datetime.now().strftime("%Y-%m")
-        _save_proxy_state(state)
-        name = FIXIE_ACCOUNTS[account_index] if account_index < len(FIXIE_ACCOUNTS) else f"#{account_index}"
-        print(f"🚫 [FIXIE] Cuenta {name} marcada como agotada. Activas: {len(FIXIE_POOL) - len(indices)}/{len(FIXIE_POOL)}")
+    with _PROXY_STATE_LOCK:
+        try:
+            with open(PROXY_STATE_FILE, "r", encoding="utf-8") as f:
+                state = json.load(f)
+        except Exception:
+            state = {"current_index": 0, "usage": {}}
+        exhausted = state.setdefault("exhausted", {})
+        indices = exhausted.setdefault("indices", [])
+        if account_index not in indices:
+            indices.append(account_index)
+            state["last_exhaust_month"] = datetime.now().strftime("%Y-%m")
+            try:
+                d = os.path.dirname(os.path.abspath(PROXY_STATE_FILE))
+                fd, tmp_p = tempfile.mkstemp(dir=d, prefix=".proxy_", suffix=".tmp")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(state, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_p, PROXY_STATE_FILE)
+            except Exception:
+                pass
+            name = FIXIE_ACCOUNTS[account_index] if account_index < len(FIXIE_ACCOUNTS) else f"#{account_index}"
+            print(f"🚫 [FIXIE] Cuenta {name} marcada como agotada. Activas: {len(FIXIE_POOL) - len(indices)}/{len(FIXIE_POOL)}")
 
 def get_smart_proxy():
     """Proxy inteligente: usa directo si modo local, Fixie Round-Robin si modo nube."""
@@ -549,20 +640,10 @@ def save_real_account_state(state):
 # ============================================================
 
 def get_real_balances():
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    if not api_k or not api_s:
+    if not get_api_key() or not get_api_secret():
         return None
-    timestamp = int(time.time() * 1000)
-    params = {"timestamp": timestamp}
-    query_string = urlencode(params)
-    signature = hmac.new(api_s.encode("utf-8"), query_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    params["signature"] = signature
-    headers = {"X-MBX-APIKEY": api_k}
-
-    url = f"{BASE_URL}/api/v3/account"
     try:
-        res = _request_with_fixie_retry("GET", url, headers=headers, params=params, timeout=8)
+        res = _signed_request_with_fixie_retry("GET", f"{BASE_URL}/api/v3/account", timeout=8)
         if res.status_code == 200:
             return res.json().get("balances", [])
     except Exception:
@@ -578,20 +659,10 @@ def get_real_usdt_balance():
 _FUTURES_CAPABLE_CACHE = {"ts": 0.0, "enabled": False}
 
 def get_real_futures_balances():
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    if not api_k or not api_s:
+    if not get_api_key() or not get_api_secret():
         return None
-    timestamp = int(time.time() * 1000)
-    params = {"timestamp": timestamp}
-    query_string = urlencode(params)
-    signature = hmac.new(api_s.encode("utf-8"), query_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    params["signature"] = signature
-    headers = {"X-MBX-APIKEY": api_k}
-
-    url = f"{FAPI_URL}/fapi/v2/account"
     try:
-        res = _request_with_fixie_retry("GET", url, headers=headers, params=params, timeout=10)
+        res = _signed_request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v2/account", timeout=10)
         if res.status_code == 200:
             return res.json().get("assets", [])
         return None
@@ -646,20 +717,10 @@ def _trip_futures_permission_cooldown(reason: str, hours: float = 6.0):
     print(f"  🛡️ [FUTURES PROTECCIÓN QUOTA] Deshabilitando intentos Futures por {hours:.0f}h tras rechazo permisos ({reason}).", flush=True)
 
 def get_real_futures_positions():
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    if not api_k or not api_s:
+    if not get_api_key() or not get_api_secret():
         return []
-    timestamp = int(time.time() * 1000)
-    params = {"timestamp": timestamp}
-    query_string = urlencode(params)
-    signature = hmac.new(api_s.encode("utf-8"), query_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    params["signature"] = signature
-    headers = {"X-MBX-APIKEY": api_k}
-
-    url = f"{FAPI_URL}/fapi/v2/positionRisk"
     try:
-        res = _request_with_fixie_retry("GET", url, headers=headers, params=params, timeout=10)
+        res = _signed_request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v2/positionRisk", timeout=10)
         if res.status_code == 200:
             positions = res.json()
             return [p for p in positions if float(p.get("positionAmt", 0)) != 0.0]
@@ -671,24 +732,18 @@ def get_real_futures_usdt_balance():
     assets = get_real_futures_balances()
     if not assets:
         return 0.0
-    return sum([float(a["availableBalance"]) for a in assets if a["asset"] in ["USDT", "USDC"]])
+    return sum([float(a["availableBalance"]) for a in assets if a["asset"] == "USDT"])
 
 def get_symbol_price(symbol, is_futures=False):
     """
-    Ultra-resilient live price fetcher querying Futures (fapi) when is_futures=True
-    and Spot mirrors otherwise, preventing Spot/Futures basis divergence.
+    Ultra-resilient live price fetcher querying Futures mirrors (fapi) when is_futures=True
+    and Spot data-api/mirrors otherwise, preventing Spot/Futures basis divergence.
     """
     endpoints = []
     if is_futures:
-        endpoints.append(f"{FAPI_URL}/fapi/v1/ticker/price?symbol={symbol}")
-    endpoints.extend([
-        f"https://data-api.binance.vision/api/v3/ticker/price?symbol={symbol}",
-        f"https://api1.binance.com/api/v3/ticker/price?symbol={symbol}",
-        f"https://api2.binance.com/api/v3/ticker/price?symbol={symbol}",
-        f"https://api3.binance.com/api/v3/ticker/price?symbol={symbol}",
-        f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}"
-    ])
-    
+        endpoints.extend(f"{m}/fapi/v1/ticker/price?symbol={symbol}" for m in FAPI_MIRRORS)
+    endpoints.extend(f"{m}/api/v3/ticker/price?symbol={symbol}" for m in SPOT_PUBLIC_MIRRORS)
+
     for url in endpoints:
         try:
             res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=3)
@@ -698,33 +753,24 @@ def get_symbol_price(symbol, is_futures=False):
                     return p
         except Exception:
             continue
-            
+
     return None
 
 def get_recent_kline_high(symbol, limit=5, start_time_ms=None):
     """
-    Fetches the highest price peak (High wick) from recent 1-minute klines AFTER position entry.
-    Uses 100% public high-throughput endpoints with 0 Fixie proxy consumption.
+    Fetches the highest High wick from the LATEST 1m klines (never freezing on entry startTime),
+    filtering candles whose close overlaps/follows entry (`k[0] + 60000 > start_time_ms`).
     """
-    mirrors = [
-        "https://data-api.binance.vision/api/v3/klines",
-        "https://api1.binance.com/api/v3/klines",
-        "https://api2.binance.com/api/v3/klines",
-        "https://api3.binance.com/api/v3/klines",
-        "https://api.binance.com/api/v3/klines"
-    ]
-    params = {"symbol": symbol, "interval": "1m", "limit": limit}
-    if start_time_ms and start_time_ms > 0:
-        params["startTime"] = int(start_time_ms)
-    
-    for url in mirrors:
+    req_limit = max(int(limit or 5), 15) if (start_time_ms and start_time_ms > 0) else int(limit or 5)
+    params = {"symbol": symbol, "interval": "1m", "limit": req_limit}
+
+    for base in SPOT_PUBLIC_MIRRORS:
         try:
-            res = requests.get(url, params=params, timeout=3)
+            res = requests.get(f"{base}/api/v3/klines", params=params, timeout=3)
             if res.status_code == 200:
                 k_data = res.json()
                 if isinstance(k_data, list) and len(k_data) > 0:
                     if start_time_ms and start_time_ms > 0:
-                        # FIX 1.3b: Incluir la vela del minuto de entrada (k[0] es inicio de vela, +60s cubre la vela completa)
                         filtered = [k for k in k_data if int(k[0]) + 60000 > int(start_time_ms)]
                         if filtered:
                             return max([float(k[2]) for k in filtered])
@@ -732,24 +778,17 @@ def get_recent_kline_high(symbol, limit=5, start_time_ms=None):
                     return max([float(k[2]) for k in k_data])
         except Exception:
             continue
-            
+
     return 0.0
 
 def get_klines(symbol: str, interval: str = "5m", limit: int = 3, is_futures: bool = False) -> list:
     """
-    Fetches raw OHLCV kline data from Binance public mirrors (Futures fapi first when is_futures=True).
-    Returns list of klines: [open_time, open, high, low, close, volume, ...]
-    Used by the BTC Pre-Entry Guard, Futures Heartbeat, and Circuit Breaker.
+    Fetches raw OHLCV kline data from Binance public mirrors (Futures fapi mirrors first when is_futures=True).
     """
     mirrors = []
     if is_futures:
-        mirrors.append(f"{FAPI_URL}/fapi/v1/klines")
-    mirrors.extend([
-        "https://data-api.binance.vision/api/v3/klines",
-        "https://api1.binance.com/api/v3/klines",
-        "https://api2.binance.com/api/v3/klines",
-        "https://api.binance.com/api/v3/klines",
-    ])
+        mirrors.extend(f"{m}/fapi/v1/klines" for m in FAPI_MIRRORS)
+    mirrors.extend(f"{m}/api/v3/klines" for m in SPOT_PUBLIC_MIRRORS)
     params = {"symbol": symbol, "interval": interval, "limit": limit}
     for url in mirrors:
         try:
@@ -833,20 +872,51 @@ def get_realtime_order_flow_momentum(symbol: str) -> dict:
 # ORDER EXECUTION (Uses Fixie proxy - counted towards quota)
 # ============================================================
 
+def _get_spot_exchange_info(symbol: str):
+    """Fetch and cache Spot symbol LOT_SIZE info across geo-safe public mirrors + Fixie fallback."""
+    now = time.time()
+    cached = _SPOT_EXINFO_CACHE["symbols"].get(symbol)
+    if cached and (now - _SPOT_EXINFO_CACHE.get("ts", 0.0)) < 21600.0:
+        return cached
+
+    for base in SPOT_PUBLIC_MIRRORS:
+        try:
+            res = requests.get(f"{base}/api/v3/exchangeInfo", params={"symbol": symbol}, timeout=4)
+            if res.status_code == 200:
+                syms = res.json().get("symbols", [])
+                if syms:
+                    _SPOT_EXINFO_CACHE["symbols"][symbol] = syms[0]
+                    _SPOT_EXINFO_CACHE["ts"] = now
+                    return syms[0]
+        except Exception:
+            continue
+
+    try:
+        res = _request_with_fixie_retry("GET", f"{BASE_URL}/api/v3/exchangeInfo", params={"symbol": symbol}, timeout=6, max_proxy_tries=2)
+        if res.status_code == 200:
+            syms = res.json().get("symbols", [])
+            if syms:
+                _SPOT_EXINFO_CACHE["symbols"][symbol] = syms[0]
+                _SPOT_EXINFO_CACHE["ts"] = now
+                return syms[0]
+    except Exception:
+        pass
+    return {}
+
+
 def execute_real_spot_market_buy(symbol, usdt_amount):
     """
     Executes a SPOT MARKET BUY using quoteOrderQty (100% free USDT).
-    Rotates across Fixie proxies on failure and uses 2-decimal precision cleanly when needed.
+    Rotates across Fixie proxies on failure with fresh timestamp signing per attempt.
     """
     import math
-    timestamp = int(time.time() * 1000)
     state = load_real_account_state()
 
     cached_usdt = state.get("_cached_usdt_free", 0.0)
     if cached_usdt > 0:
         usdt_amount = min(usdt_amount, cached_usdt)
 
-    # Preserve up to $5.10+ cleanly using 2-decimal floor (allows $5.25 -> $5.25 instead of dropping $0.05)
+    # Preserve up to $5.10+ cleanly using 2-decimal floor
     clean_usd = math.floor(float(usdt_amount) * 100.0) / 100.0
     if clean_usd < 5.10:
         return {"error": f"MIN_NOTIONAL not met (${clean_usd:.2f} < $5.10)"}
@@ -856,18 +926,11 @@ def execute_real_spot_market_buy(symbol, usdt_amount):
         "side": "BUY",
         "type": "MARKET",
         "quoteOrderQty": f"{clean_usd:.2f}",
-        "timestamp": timestamp
     }
-    query_string = urlencode(params)
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    signature = hmac.new(api_s.encode("utf-8"), query_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    params["signature"] = signature
-    headers = {"X-MBX-APIKEY": api_k}
 
     url = f"{BASE_URL}/api/v3/order"
     try:
-        res = _request_with_fixie_retry("POST", url, headers=headers, params=params, timeout=10)
+        res = _signed_request_with_fixie_retry("POST", url, params=params, timeout=10)
         res_json = res.json()
         if "orderId" in res_json or res_json.get("status") == "FILLED":
             print("🔄 [TRADE OPENED] Sincronizando balance real desde Binance API...")
@@ -882,10 +945,9 @@ def execute_real_spot_market_buy(symbol, usdt_amount):
 def execute_real_spot_market_sell(symbol, quantity=None):
     """
     Executes a SPOT MARKET SELL.
-    - Always clamps to live available free balance from Binance to avoid -2010 insufficient balance errors.
-    - Rotates across healthy Fixie proxies on failure.
+    - Clamps to live available free balance to avoid -2010 insufficient balance errors.
+    - Uses geo-safe exchangeInfo mirrors + Decimal exact stepSize quantization.
     """
-    import math
     asset = symbol.replace("USDT", "")
 
     live_free = 0.0
@@ -902,47 +964,30 @@ def execute_real_spot_market_sell(symbol, quantity=None):
     if quantity is None or quantity > live_free:
         quantity = live_free
 
+    step_str = "0.01"
     try:
-        ex_info = requests.get(f"{BASE_URL}/api/v3/exchangeInfo?symbol={symbol}", timeout=5).json()
-        symbol_info = ex_info.get("symbols", [{}])[0]
-        step_size = 0.01
-        qty_precision = 2
+        symbol_info = _get_spot_exchange_info(symbol)
         for f in symbol_info.get("filters", []):
             if f.get("filterType") == "LOT_SIZE":
-                step_size = float(f.get("stepSize", "0.01"))
-                if "." in f.get("stepSize", ""):
-                    qty_precision = len(f.get("stepSize", "").split(".")[1].rstrip("0"))
-                else:
-                    qty_precision = 0
+                step_str = f.get("stepSize", "0.01")
                 break
     except Exception as e:
         print(f"Error fetching precision for {symbol}, defaulting: {e}")
-        qty_precision = 2
-        step_size = 0.01
 
-    if step_size < 1.0 and qty_precision > 0:
-        quantized_qty = math.floor(quantity / step_size) * step_size
-        qty_str = f"{quantized_qty:.{qty_precision}f}"
-    else:
-        qty_str = str(int(math.floor(quantity)))
+    qty_str = _quantize_by_step(quantity, step_str)
+    if float(qty_str or 0) <= 0:
+        return {"error": f"Quantized sell qty <= 0 for {symbol} (free={quantity}, step={step_str})"}
 
     params = {
         "symbol": symbol,
         "side": "SELL",
         "type": "MARKET",
         "quantity": qty_str,
-        "timestamp": int(time.time() * 1000)
     }
-    query_string = urlencode(params)
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    signature = hmac.new(api_s.encode("utf-8"), query_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    params["signature"] = signature
-    headers = {"X-MBX-APIKEY": api_k}
 
     url = f"{BASE_URL}/api/v3/order"
     try:
-        res = _request_with_fixie_retry("POST", url, headers=headers, params=params, timeout=10)
+        res = _signed_request_with_fixie_retry("POST", url, params=params, timeout=10)
         res_json = res.json()
         if "orderId" in res_json or res_json.get("status") == "FILLED":
             print("🔄 [TRADE CLOSED] Sincronizando balance real en vivo desde Binance API...")
@@ -956,21 +1001,16 @@ def execute_real_spot_market_sell(symbol, quantity=None):
 
 def get_exact_real_entry_price(symbol):
     """
-    Queries Binance /api/v3/myTrades to extract the exact weighted average fill price
-    for the most recent BUY order of the specified symbol.
+    Queries Binance /api/v3/myTrades (with Fixie retry & fresh timestamp) to extract the exact
+    weighted average fill price and 8-decimal quantity for the most recent BUY order.
     """
     try:
-        api_k = get_api_key()
-        api_s = get_api_secret()
-        ts = int(time.time() * 1000)
-        params = {"symbol": symbol, "timestamp": ts, "limit": 10}
-        qs = urlencode(params)
-        sig = hmac.new(api_s.encode("utf-8"), qs.encode("utf-8"), hashlib.sha256).hexdigest()
-        params["signature"] = sig
-        headers = {"X-MBX-APIKEY": api_k}
-        
-        url = f"{BASE_URL}/api/v3/myTrades"
-        res = requests.get(url, headers=headers, params=params, proxies=get_smart_proxy(), timeout=5)
+        res = _signed_request_with_fixie_retry(
+            "GET",
+            f"{BASE_URL}/api/v3/myTrades",
+            params={"symbol": symbol, "limit": 10},
+            timeout=6,
+        )
         trades = res.json()
         if isinstance(trades, list) and trades:
             buy_trades = [t for t in trades if t.get("isBuyer", False)]
@@ -980,7 +1020,7 @@ def get_exact_real_entry_price(symbol):
                 total_qty = sum(float(t["qty"]) for t in matching_fills)
                 total_cost = sum(float(t["quoteQty"]) for t in matching_fills)
                 if total_qty > 0 and total_cost > 0:
-                    return round(total_cost / total_qty, 8), round(total_cost, 2), round(total_qty, 4)
+                    return round(total_cost / total_qty, 8), round(total_cost, 2), round(total_qty, 8)
     except Exception as e:
         print(f"Error fetching exact trades for {symbol}: {e}")
     return None, None, None
@@ -1132,24 +1172,26 @@ def diagnose_full_spot_wallet():
     state["_cached_bnb_usd"] = round(bnb_usd, 2)
     state["current_balance_usd"] = round(total_wallet_usd, 2)
     state["net_pnl_usd"] = round(total_wallet_usd - state.get("initial_deposit_usdt", 17.13), 2)
+    try:
+        _btc_px_live = get_symbol_price("BTCUSDT", is_futures=False)
+        if _btc_px_live and _btc_px_live > 0:
+            state["_btc_last_price"] = round(float(_btc_px_live), 2)
+    except Exception:
+        pass
     save_real_account_state(state)
     return state
 
 def transfer_usdt(amount, to_futures=True):
-    """Transfers USDT between Spot and Futures automatically using Fixie rotation."""
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    timestamp = int(time.time() * 1000)
+    """Transfers USDT between Spot and Futures automatically using Fixie retry & fresh signing."""
+    if not get_api_key() or not get_api_secret():
+        return {"error": "Missing API credentials"}
     params = {
         "type": "MAIN_UMFUTURE" if to_futures else "UMFUTURE_MAIN",
         "asset": "USDT",
-        "amount": f"{amount:.2f}",
-        "timestamp": timestamp
+        "amount": f"{float(amount):.2f}",
     }
-    query = urlencode(params)
-    sig = hmac.new(api_s.encode("utf-8"), query.encode("utf-8"), hashlib.sha256).hexdigest()
     try:
-        res = _request_with_fixie_retry("POST", f"{BASE_URL}/sapi/v1/asset/transfer", headers={"X-MBX-APIKEY": api_k}, params={**params, "signature": sig}, timeout=10)
+        res = _signed_request_with_fixie_retry("POST", f"{BASE_URL}/sapi/v1/asset/transfer", params=params, timeout=10)
         res_j = res.json()
         print(f"🔄 Auto-Transfer {'to Futures' if to_futures else 'to Spot'}: {res_j}")
         return res_j
@@ -1159,29 +1201,75 @@ def transfer_usdt(amount, to_futures=True):
 
 
 def _futures_signed_request(method, endpoint, params):
-    api_k = get_api_key()
-    api_s = get_api_secret()
-    ts = int(time.time() * 1000)
-    req_params = {**params, "timestamp": ts}
-    q = urlencode(req_params)
-    req_params["signature"] = hmac.new(api_s.encode("utf-8"), q.encode("utf-8"), hashlib.sha256).hexdigest()
-    return _request_with_fixie_retry(method, f"{FAPI_URL}{endpoint}", headers={"X-MBX-APIKEY": api_k}, params=req_params, timeout=10)
+    return _signed_request_with_fixie_retry(method, f"{FAPI_URL}{endpoint}", params=params, timeout=10)
 
 
 _FUTURES_EXINFO_CACHE = {"ts": 0.0, "symbols": {}}
 
 
 def _get_futures_exchange_info():
-    """Fetch and cache Binance Futures exchangeInfo for up to 6 hours."""
+    """Fetch and cache Binance Futures exchangeInfo (public fapi mirrors first, Fixie fallback)."""
     now = time.time()
     if _FUTURES_EXINFO_CACHE["symbols"] and (now - _FUTURES_EXINFO_CACHE["ts"]) < 21600.0:
         return _FUTURES_EXINFO_CACHE["symbols"]
-    exinfo = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/exchangeInfo", timeout=8).json()
-    sym_map = {s["symbol"]: s for s in exinfo.get("symbols", []) if s.get("symbol")}
+
+    exinfo = None
+    for base in FAPI_MIRRORS:
+        try:
+            r = requests.get(f"{base}/fapi/v1/exchangeInfo", timeout=5)
+            if r.status_code == 200:
+                exinfo = r.json()
+                if exinfo.get("symbols"):
+                    break
+        except Exception:
+            continue
+
+    if not exinfo or not exinfo.get("symbols"):
+        exinfo = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/exchangeInfo", timeout=8).json()
+
+    sym_map = {s["symbol"]: s for s in (exinfo or {}).get("symbols", []) if s.get("symbol")}
     if sym_map:
         _FUTURES_EXINFO_CACHE["symbols"] = sym_map
         _FUTURES_EXINFO_CACHE["ts"] = now
     return sym_map
+
+
+def _cleanup_futures_symbol_and_sweep(symbol: str):
+    """Cancel orphan Futures SL/TP orders and sweep free USDT >= $0.10 back to Spot."""
+    try:
+        _futures_signed_request("DELETE", "/fapi/v1/allOpenOrders", {"symbol": symbol})
+    except Exception:
+        pass
+    try:
+        import math as _m
+        time.sleep(0.4)
+        f_balance = get_real_futures_usdt_balance()
+        sweep_amt = _m.floor(f_balance * 100.0) / 100.0
+        if sweep_amt >= 0.10:
+            transfer_usdt(sweep_amt, to_futures=False)
+    except Exception as te:
+        print(f"Error transferring back to spot: {te}")
+
+
+def _get_last_futures_close_price(symbol: str, fallback_price: float) -> float:
+    """Return latest closing BUY fill price from Futures userTrades, or fallback_price."""
+    try:
+        res = _futures_signed_request("GET", "/fapi/v1/userTrades", {"symbol": symbol, "limit": 5})
+        if res.status_code == 200:
+            trades = res.json()
+            if isinstance(trades, list):
+                buys = [t for t in trades if str(t.get("side", "")).upper() == "BUY" and float(t.get("price", 0) or 0) > 0]
+                if buys:
+                    last_oid = buys[-1].get("orderId")
+                    fills = [t for t in buys if t.get("orderId") == last_oid]
+                    qty = sum(float(t.get("qty", 0)) for t in fills)
+                    quote = sum(float(t.get("quoteQty", 0)) for t in fills)
+                    if qty > 0 and quote > 0:
+                        return round(quote / qty, 8)
+                    return float(buys[-1]["price"])
+    except Exception:
+        pass
+    return float(fallback_price)
 
 
 def is_futures_symbol_tradable(symbol: str) -> bool:
@@ -1223,53 +1311,63 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     if isinstance(tr_res, dict) and tr_res.get("code") in (-1002, -2015):
         _trip_futures_permission_cooldown(f"Transfer rejected: {tr_res}")
         return {"error": f"Transfer permission rejected: {tr_res}", "code": tr_res.get("code")}
+    if isinstance(tr_res, dict) and ("error" in tr_res or ("code" in tr_res and "tranId" not in tr_res)):
+        if get_real_futures_usdt_balance() < clean_collateral:
+            return {"error": f"Futures collateral transfer failed: {tr_res}"}
 
-    # 1. Force Isolated Margin & Leverage
+    # 1. Force Isolated Margin & Leverage (fail-closed if leverage/margin setup fails)
     try:
-        _futures_signed_request("POST", "/fapi/v1/marginType", {"symbol": symbol, "marginType": "ISOLATED"})
-    except Exception:
-        pass
+        m_res = _futures_signed_request("POST", "/fapi/v1/marginType", {"symbol": symbol, "marginType": "ISOLATED"})
+        m_json = m_res.json() if m_res is not None else {}
+        if m_res.status_code != 200 and not (isinstance(m_json, dict) and m_json.get("code") == -4046):
+            return {"error": f"Futures ISOLATED margin rejected for {symbol}: {m_json}"}
+    except Exception as me:
+        return {"error": f"Futures ISOLATED margin error for {symbol}: {me}"}
     try:
-        _futures_signed_request("POST", "/fapi/v1/leverage", {"symbol": symbol, "leverage": lev})
-    except Exception:
-        pass
+        l_res = _futures_signed_request("POST", "/fapi/v1/leverage", {"symbol": symbol, "leverage": lev})
+        l_json = l_res.json() if l_res is not None else {}
+        if l_res.status_code != 200 and not (isinstance(l_json, dict) and "leverage" in l_json):
+            return {"error": f"Futures leverage {lev}x rejected for {symbol}: {l_json}"}
+    except Exception as le_err:
+        return {"error": f"Futures leverage setup error for {symbol}: {le_err}"}
 
     # 2. Fetch live Futures price & exchange filters
     try:
-        price_res = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/ticker/price", params={"symbol": symbol}, timeout=6).json()
-        price = float(price_res.get("price", 0.0))
+        price = get_symbol_price(symbol, is_futures=True) or 0.0
+        if price <= 0:
+            price_res = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/ticker/price", params={"symbol": symbol}, timeout=6).json()
+            price = float(price_res.get("price", 0.0))
         if price <= 0:
             return {"error": f"Invalid Futures price for {symbol}"}
 
         qty_precision = int(sym_info.get("quantityPrecision", 3))
         min_notional = 5.0
-        price_precision = 4
-        step_size = 0.0
+        step_str = ""
+        tick_str = "0.0001"
         for f in sym_info.get("filters", []):
             ft = f.get("filterType")
             if ft == "MIN_NOTIONAL":
                 min_notional = max(min_notional, float(f.get("notional", 5.0)))
             elif ft == "LOT_SIZE":
-                step_size = float(f.get("stepSize", 0.0))
+                step_str = f.get("stepSize", "")
             elif ft == "PRICE_FILTER":
-                tick = f.get("tickSize", "0.0001")
-                price_precision = max(0, len(tick.rstrip("0").split(".")[-1])) if "." in tick else 0
+                tick_str = f.get("tickSize", "0.0001")
 
         target_notional = clean_collateral * lev
         if target_notional < max(5.20, min_notional):
             return {"error": f"Notional ${target_notional:.2f} below Futures MIN_NOTIONAL ${max(5.20, min_notional):.2f} for {symbol}"}
 
         raw_qty = target_notional / price
-        if step_size > 0:
-            import math as _m
-            qty = _m.floor(raw_qty / step_size) * step_size
-            qty_str = str(int(qty)) if qty_precision == 0 else f"{qty:.{qty_precision}f}"
+        if step_str and float(step_str or 0) > 0:
+            qty_str = _quantize_by_step(raw_qty, step_str)
         elif qty_precision == 0:
-            qty = int(raw_qty)
-            qty_str = str(qty)
+            qty_str = str(int(raw_qty))
         else:
-            qty = round(raw_qty, qty_precision)
-            qty_str = f"{qty:.{qty_precision}f}"
+            step_fallback = "0." + "0" * (qty_precision - 1) + "1"
+            qty_str = _quantize_by_step(raw_qty, step_fallback)
+
+        if float(qty_str or 0) <= 0:
+            return {"error": f"Quantized Futures qty <= 0 for {symbol}"}
 
         notional = float(qty_str) * price
         if notional < max(5.05, min_notional):
@@ -1277,10 +1375,10 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
 
         sl_move = abs(float(sl_pct)) / 100.0
         tp_move = abs(float(tp_pct)) / 100.0
-        sl_price = round(price * (1.0 + sl_move * 1.15), price_precision)  # safety guard slightly outside soft Guardian floor
-        tp_price = round(price * (1.0 - tp_move), price_precision)
-        sl_str = f"{sl_price:.{price_precision}f}"
-        tp_str = f"{tp_price:.{price_precision}f}"
+        sl_raw = price * (1.0 + sl_move * 1.15)  # safety guard slightly outside soft Guardian floor
+        tp_raw = price * (1.0 - tp_move)
+        sl_str = _quantize_by_step(sl_raw, tick_str)
+        tp_str = _quantize_by_step(tp_raw, tick_str)
     except Exception as e:
         return {"error": f"Failed to calculate Futures params: {e}"}
 
@@ -1334,9 +1432,27 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
 
 
 def execute_real_futures_market_close(symbol, quantity=None):
-    """Close an active SHORT position, cancel orphan SL/TP orders, and sweep USDT back to Spot."""
+    """Close an active SHORT position, handle already-closed exchange SL/TP (-2022), cancel orphan orders, and sweep USDT to Spot."""
     pos_side = None
-    live_pos = next((p for p in get_real_futures_positions() if p.get("symbol") == symbol), None)
+    live_pos = None
+    live_pos_verified = False
+    try:
+        p_res = _futures_signed_request("GET", "/fapi/v2/positionRisk", {"symbol": symbol})
+        if p_res.status_code == 200:
+            p_list = p_res.json()
+            live_pos_verified = isinstance(p_list, list)
+            if live_pos_verified:
+                live_pos = next(
+                    (p for p in p_list if p.get("symbol") == symbol and float(p.get("positionAmt", 0.0)) != 0.0),
+                    None,
+                )
+    except Exception:
+        pass
+
+    if live_pos_verified and live_pos is None:
+        _cleanup_futures_symbol_and_sweep(symbol)
+        return {"status": "ALREADY_CLOSED_EXCHANGE"}
+
     if live_pos:
         live_qty = abs(float(live_pos.get("positionAmt", 0.0)))
         if live_qty > 0:
@@ -1346,15 +1462,25 @@ def execute_real_futures_market_close(symbol, quantity=None):
         return {"error": f"No open Futures position quantity found for {symbol}"}
 
     qty_precision = 3
+    step_str = ""
     try:
         sym_map = _get_futures_exchange_info()
         sym_info = sym_map.get(symbol)
         if sym_info:
             qty_precision = int(sym_info.get("quantityPrecision", 3))
+            for f in sym_info.get("filters", []):
+                if f.get("filterType") == "LOT_SIZE":
+                    step_str = f.get("stepSize", "")
+                    break
     except Exception:
         pass
 
-    qty_str = str(int(float(quantity))) if qty_precision == 0 else f"{float(quantity):.{qty_precision}f}"
+    if step_str and float(step_str or 0) > 0:
+        qty_str = _quantize_by_step(quantity, step_str)
+    elif qty_precision == 0:
+        qty_str = str(int(float(quantity)))
+    else:
+        qty_str = f"{float(quantity):.{qty_precision}f}"
 
     try:
         close_params = {
@@ -1374,20 +1500,24 @@ def execute_real_futures_market_close(symbol, quantity=None):
             close_params["positionSide"] = "SHORT"
             res = _futures_signed_request("POST", "/fapi/v1/order", close_params)
             res_json = res.json()
-        if "orderId" in res_json or res_json.get("status") == "FILLED":
+
+        # Exchange SL/TP may have closed position between 1s heartbeat ticks (-2022 ReduceOnly rejected)
+        if isinstance(res_json, dict) and res_json.get("code") == -2022:
             try:
-                _futures_signed_request("DELETE", "/fapi/v1/allOpenOrders", {"symbol": symbol})
+                p2 = _futures_signed_request("GET", "/fapi/v2/positionRisk", {"symbol": symbol})
+                if p2.status_code == 200 and isinstance(p2.json(), list):
+                    still_open = any(
+                        p.get("symbol") == symbol and float(p.get("positionAmt", 0.0)) != 0.0
+                        for p in p2.json()
+                    )
+                    if not still_open:
+                        _cleanup_futures_symbol_and_sweep(symbol)
+                        return {"status": "ALREADY_CLOSED_EXCHANGE"}
             except Exception:
                 pass
-            try:
-                import math as _m
-                time.sleep(0.4)
-                f_balance = get_real_futures_usdt_balance()
-                sweep_amt = _m.floor(f_balance * 100.0) / 100.0
-                if sweep_amt >= 0.10:
-                    transfer_usdt(sweep_amt, to_futures=False)
-            except Exception as te:
-                print(f"Error transferring back to spot: {te}")
+
+        if "orderId" in res_json or res_json.get("status") == "FILLED":
+            _cleanup_futures_symbol_and_sweep(symbol)
         return res_json
     except Exception as e:
         return {"error": str(e)}
@@ -1454,7 +1584,7 @@ def quick_position_heartbeat():
         setup_name = pos.get("setup", "BEAR_SHORT" if is_short else "RS_BREAK")
         sl_override = pos.get("initial_sl_pct")
         tp_override = pos.get("target_tp_pct")
-        default_hold_h = 12.0 if setup_name == "BEAR_SHORT" else (20.0 if setup_name == "DECOUPLED_LEADER" else 24.0)
+        default_hold_h = 12.0 if setup_name == "BEAR_SHORT" else 24.0
         max_hold_h = float(pos.get("max_hold_hours", default_hold_h))
 
         import time as _t
@@ -1505,10 +1635,14 @@ def quick_position_heartbeat():
                     close_res = execute_real_spot_market_sell(sym)
             print(f"🔄 Cierre {side} Ejecutado: {close_res}")
 
-            closed_ok = isinstance(close_res, dict) and ("orderId" in close_res or close_res.get("status") == "FILLED")
+            closed_ok = isinstance(close_res, dict) and ("orderId" in close_res or close_res.get("status") in ("FILLED", "ALREADY_CLOSED_EXCHANGE"))
             if not closed_ok:
                 print(f"🚨 [HEARTBEAT] CIERRE FALLIDO - Posición {sym} mantenida.")
                 return None
+
+            if is_short and close_res.get("status") == "ALREADY_CLOSED_EXCHANGE":
+                current_price = _get_last_futures_close_price(sym, current_price)
+                current_pnl_pct = ((entry - current_price) / entry) * 100.0
 
             has_bnb = float(state.get("_cached_bnb_usd", 0.0)) >= 0.05
             net_pnl_pct, fee_pct = quant_edge_engine.compute_net_pnl_after_fees(current_pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_short)
@@ -1622,28 +1756,35 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
     # Use clean 2-decimal precision minus tiny $0.05 safety margin (e.g. $5.95 -> $5.90 usable above $5.10 MIN_NOTIONAL)
     usdt_free = max(0.0, math.floor(max(0.0, raw_usdt - 0.05) * 100.0) / 100.0)
 
-    # 🟡 PROTECCIÓN ESCUDO BNB (Solo convierte exceso de BNB >= $5.50; conserva 0.0012 BNB para 25% dto fee)
+    # 🟡 PROTECCIÓN ESCUDO BNB (Solo convierte exceso de BNB >= $6.50 si USDT vivo < $5.10; conserva >= 0.002 BNB)
     if usdt_free < 5.10 and not state.get("position"):
         try:
             live_bals = get_real_balances()
             live_bnb_qty = 0.0
+            live_usdt_in_bals = 0.0
             for _b in live_bals or []:
                 if _b.get("asset") == "BNB":
                     live_bnb_qty = float(_b.get("free", 0))
-                    break
-            bnb_curr_px = get_symbol_price("BNBUSDT", is_futures=False) or 550.0
-            bnb_total_usd = live_bnb_qty * bnb_curr_px
-            if bnb_total_usd >= 6.50:
-                bnb_reserve_qty = 0.0020  # Mantener escudo BNB comisiones
-                bnb_convert_qty = max(0.0, live_bnb_qty - bnb_reserve_qty)
-                if bnb_convert_qty * bnb_curr_px >= 5.10:
-                    print(f"🟡 [AUTO-LIQUIDEZ BNB] Convirtiendo excedente {bnb_convert_qty:.4f} BNB a USDT...")
-                    execute_real_spot_market_sell("BNBUSDT", bnb_convert_qty)
-                    import time as _t_liq
-                    _t_liq.sleep(1.0)
-                    state = diagnose_full_spot_wallet()
-                    raw_usdt = float(state.get("_cached_usdt_free", 0.0) or 0.0)
-                    usdt_free = max(0.0, math.floor(max(0.0, raw_usdt - 0.05) * 100.0) / 100.0)
+                elif _b.get("asset") == "USDT":
+                    live_usdt_in_bals = float(_b.get("free", 0))
+            if live_usdt_in_bals >= 5.10:
+                usdt_free = max(0.0, math.floor(max(0.0, live_usdt_in_bals - 0.05) * 100.0) / 100.0)
+                state["_cached_usdt_free"] = round(live_usdt_in_bals, 4)
+                save_real_account_state(state)
+            else:
+                bnb_curr_px = get_symbol_price("BNBUSDT", is_futures=False) or 550.0
+                bnb_total_usd = live_bnb_qty * bnb_curr_px
+                if bnb_total_usd >= 6.50:
+                    bnb_reserve_qty = 0.0020  # Mantener escudo BNB comisiones
+                    bnb_convert_qty = max(0.0, live_bnb_qty - bnb_reserve_qty)
+                    if bnb_convert_qty * bnb_curr_px >= 5.10:
+                        print(f"🟡 [AUTO-LIQUIDEZ BNB] Convirtiendo excedente {bnb_convert_qty:.4f} BNB a USDT...")
+                        execute_real_spot_market_sell("BNBUSDT", bnb_convert_qty)
+                        import time as _t_liq
+                        _t_liq.sleep(1.0)
+                        state = diagnose_full_spot_wallet()
+                        raw_usdt = float(state.get("_cached_usdt_free", 0.0) or 0.0)
+                        usdt_free = max(0.0, math.floor(max(0.0, raw_usdt - 0.05) * 100.0) / 100.0)
         except Exception as _e_conv:
             print(f"⚠️ Nota auto-liquidez BNB: {_e_conv}")
 
@@ -1696,7 +1837,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
         if is_short_pos:
             kline_extremum = entry
             try:
-                _kl_s = get_klines(active_symbol, "1m", 5)
+                _kl_s = get_klines(active_symbol, "1m", 15, is_futures=True)
                 if _kl_s:
                     _lo_s = [float(k[3]) for k in _kl_s if int(k[0]) >= _entry_time_ms - 60000]
                     if _lo_s:
@@ -1724,7 +1865,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             setup=setup_name,
             sl_pct=active_pos_state.get("initial_sl_pct"),
             tp_pct=active_pos_state.get("target_tp_pct"),
-            max_hold_hours=float(active_pos_state.get("max_hold_hours", 20.0 if setup_name == "DECOUPLED_LEADER" else 24.0)),
+            max_hold_hours=float(active_pos_state.get("max_hold_hours", 12.0 if setup_name == "BEAR_SHORT" else 24.0)),
         )
         trailing_floor_pct = dec["floor_pct"]
         phase = dec["phase"]
@@ -1769,7 +1910,10 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             print(f"🎯 ALERTA REAL: Salida {active_side} por {reason_str} en {active_symbol}...")
             try:
                 res_json = execute_real_futures_market_close(active_symbol, active_qty) if is_short_pos else execute_real_spot_market_sell(active_symbol)
-                if isinstance(res_json, dict) and ("orderId" in res_json or res_json.get("status") == "FILLED"):
+                if isinstance(res_json, dict) and ("orderId" in res_json or res_json.get("status") in ("FILLED", "ALREADY_CLOSED_EXCHANGE")):
+                    if is_short_pos and res_json.get("status") == "ALREADY_CLOSED_EXCHANGE":
+                        active_current_price = _get_last_futures_close_price(active_symbol, active_current_price)
+                        pnl_pct = ((entry - active_current_price) / entry * 100.0)
                     has_bnb = float(state.get("_cached_bnb_usd", 0.0)) >= 0.05
                     net_pnl_pct, fee_pct = _qee.compute_net_pnl_after_fees(pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_short_pos)
                     raw_pnl_usd = ((entry - active_current_price) * active_qty) if is_short_pos else ((active_current_price - entry) * active_qty)
@@ -1942,17 +2086,14 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 state["_consecutive_losses"] = 0
                 save_real_account_state(state)
 
-        # FIX CRITICO: Circuit Breaker basado en LOSSES DEL DÍA
-        # Si hay 1 pérdida hoy → cooldown preventivo de 30 min (evita re-entrar en la misma ola correctiva)
-        # Si hay >= 2 pérdidas hoy → cooldown estricto de 60 min (protección de capital en día adverso)
+        # Cooldown diario de seguridad tras >= 2 pérdidas en el día (evita bloquear señales válidas ante 1 solo SL)
         _daily_l = state.get("daily_losses", 0)
         _last_loss_ts = state.get("_last_loss_time", 0)
-        if _daily_l >= 1 and _last_loss_ts > 0:
+        if _daily_l >= 2 and _last_loss_ts > 0:
             _mins_since = (time.time() - _last_loss_ts) / 60.0
-            _needed_cb = 60.0 if _daily_l >= 2 else 30.0
-            if _mins_since < _needed_cb:
-                _remaining = _needed_cb - _mins_since
-                print(f"🛑 [CB DIARIO] {_daily_l} pérdida(s) hoy. Cooldown de seguridad: {_remaining:.0f}m restantes. Esperando condiciones más favorables.")
+            if _mins_since < 60.0:
+                _remaining = 60.0 - _mins_since
+                print(f"🛑 [CB DIARIO] {_daily_l} pérdidas hoy. Cooldown de seguridad: {_remaining:.0f}m restantes. Esperando condiciones más favorables.")
                 return
 
         # ═══════════════════════════════════════════════════════════════════════
@@ -1984,7 +2125,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             _daily_trades = state.get("daily_wins", 0) + state.get("daily_losses", 0)
             _max_daily_trades = 8 if daily_pnl > 0 else 4
             if _daily_trades >= _max_daily_trades:
-                print(f"🛑 [LÍMITE TRADES DIARIOS] Ya se ejecutaron {_daily_trades}/{_max_daily_trades} trades hoy ({today_str} UTC) (PnL: ${daily_pnl:+.4f}). {'Día ganador → máx 6 trades.' if daily_pnl > 0 else 'Día en rojo → máx 4 trades (modo conservador).'}")
+                print(f"🛑 [LÍMITE TRADES DIARIOS] Ya se ejecutaron {_daily_trades}/{_max_daily_trades} trades hoy ({today_str} UTC) (PnL: ${daily_pnl:+.4f}). {'Día ganador → máx 8 trades.' if daily_pnl > 0 else 'Día en rojo → máx 4 trades (modo conservador).'}")
                 return
 
         except Exception:
@@ -1999,33 +2140,35 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
         has_quant_cand = any(isinstance(c.get("quant_edge"), dict) for c in candidate_queue)
 
         if not has_short_cand:
-            try:
-                breadth_symbols = ["ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT",
-                                   "DOTUSDT", "LINKUSDT", "LTCUSDT", "AVAXUSDT", "POLUSDT"]
-                bearish_count = 0
-                lower_wicks = []
-                drop_pcts = []
+            if not has_quant_cand:
+                try:
+                    breadth_symbols = ["ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT",
+                                       "DOTUSDT", "LINKUSDT", "LTCUSDT", "AVAXUSDT", "POLUSDT"]
+                    bearish_count = 0
+                    lower_wicks = []
+                    drop_pcts = []
 
-                for bsym in breadth_symbols:
-                    bkl = get_klines(bsym, "15m", 2)
-                    if bkl and len(bkl) >= 1:
-                        bc = float(bkl[-1][4]); bo = float(bkl[-1][1])
-                        bh = float(bkl[-1][2]); bl = float(bkl[-1][3])
-                        rng = bh - bl
-                        wick_pct = ((min(bo, bc) - bl) / rng * 100.0) if rng > 0 else 0.0
-                        lower_wicks.append(wick_pct)
-                        drop_pcts.append(((bc - bo) / bo * 100.0) if bo > 0 else 0.0)
-                        if bc < bo:
-                            bearish_count += 1
+                    for bsym in breadth_symbols:
+                        bkl = get_klines(bsym, "15m", 2)
+                        if bkl and len(bkl) >= 1:
+                            bc = float(bkl[-1][4]); bo = float(bkl[-1][1])
+                            bh = float(bkl[-1][2]); bl = float(bkl[-1][3])
+                            rng = bh - bl
+                            wick_pct = ((min(bo, bc) - bl) / rng * 100.0) if rng > 0 else 0.0
+                            lower_wicks.append(wick_pct)
+                            drop_pcts.append(((bc - bo) / bo * 100.0) if bo > 0 else 0.0)
+                            if bc < bo:
+                                bearish_count += 1
 
-                avg_wick_pct = (sum(lower_wicks) / len(lower_wicks)) if lower_wicks else 0.0
-                avg_drop_pct = (sum(drop_pcts) / len(drop_pcts)) if drop_pcts else 0.0
-                is_genuine_market_panic = bool(bearish_count >= 7 and avg_drop_pct <= -1.20 and avg_wick_pct < 25.0)
-                if is_genuine_market_panic and not has_quant_cand:
-                    print(f"🛑 [AMPLITUD DINÁMICA: PÁNICO REAL] {bearish_count}/10 alts cayendo ({avg_drop_pct:+.2f}%). USDT protegido.")
-                    return
-                state["_breadth_warning"] = bool(bearish_count >= 6)
-            except Exception:
+                    avg_wick_pct = (sum(lower_wicks) / len(lower_wicks)) if lower_wicks else 0.0
+                    avg_drop_pct = (sum(drop_pcts) / len(drop_pcts)) if drop_pcts else 0.0
+                    if bearish_count >= 7 and avg_drop_pct <= -1.20 and avg_wick_pct < 25.0:
+                        print(f"🛑 [AMPLITUD DINÁMICA: PÁNICO REAL] {bearish_count}/10 alts cayendo ({avg_drop_pct:+.2f}%). USDT protegido.")
+                        return
+                    state["_breadth_warning"] = bool(bearish_count >= 6)
+                except Exception:
+                    state["_breadth_warning"] = False
+            else:
                 state["_breadth_warning"] = False
 
             try:
@@ -2103,9 +2246,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 if not cand_price or cand_price <= 0:
                     continue
 
-            # ⚡ RUTA DIRECTA VALIDADA QUANT EDGE (RS_BREAK / DECOUPLED_LEADER / BEAR_SHORT)
+            # ⚡ RUTA DIRECTA VALIDADA QUANT EDGE (RS_BREAK / DECOUPLED_LEADER / EARLY_RECOVERY / BULL_PULLBACK / BEAR_SHORT)
             if qe_sig is not None:
-                ob_info = orderbook_analyzer.fetch_orderbook_depth(cand_sym, limit=20)
+                ob_info = orderbook_analyzer.fetch_orderbook_depth(cand_sym, limit=20, is_futures=(cand_side == "SHORT"))
                 spread_now = ob_info.get("spread_pct", 0.0)
                 bid_vol = ob_info.get("bid_vol_usdt", 0.0)
                 if spread_now > 0.35:
