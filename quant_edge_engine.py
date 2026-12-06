@@ -323,7 +323,7 @@ def evaluate_asset_signal(
         return None
 
     atr = float(sym_1h["atr"][si])
-    if not (0.45 <= atr <= 2.30):
+    if not (0.45 <= atr <= 2.60):
         return None
 
     macro = detect_macro_regime(btc_1h, btc_4h)
@@ -439,8 +439,8 @@ def evaluate_asset_signal(
             if res_rec:
                 return res_rec
 
-    # 3. BEAR CRASH: Weak Laggard 8H Breakdown (Futures SHORT, only when Futures enabled)
-    if allow_short and macro["is_bear"] and _not_cooled("SHORT"):
+    # 3. BEAR CRASH: Weak Laggard 8H Breakdown (Futures SHORT capped strictly at atr <= 2.30%)
+    if allow_short and atr <= 2.30 and macro["is_bear"] and _not_cooled("SHORT"):
         if (
             sym_4h["c"][s4] < sym_4h["e50"][s4]
             and sym_1h["c"][si] < sym_1h["e50"][si]
