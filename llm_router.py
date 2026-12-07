@@ -182,6 +182,38 @@ def get_next_gemini_key():
     _advance_key_index(get_key_label(key, keys))
     return key
 
+def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fields=("selected_symbol",), timeout=12):
+    """Post a JSON prompt to Gemini REST with one key and manage key cooldown/invalidation."""
+    key_label = get_key_label(key, keys_pool)
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            res_data = json.loads(response.read().decode("utf-8"))
+            if "candidates" in res_data and len(res_data["candidates"]) > 0:
+                text_res = res_data["candidates"][0]["content"]["parts"][0]["text"]
+                if "```json" in text_res:
+                    text_res = text_res.split("```json")[1].split("```")[0]
+                elif "```" in text_res:
+                    text_res = text_res.split("```")[1].split("```")[0]
+                parsed = json.loads(text_res.strip())
+                if all(field in parsed for field in required_fields):
+                    return ("OK", parsed, key_label, model_name)
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 401, 403):
+            mark_key_invalid_permanent(key)
+            return ("INVALID_KEY", None, None, model_name)
+        if e.code in (429, 503):
+            mark_key_in_cooldown(key)
+    except Exception:
+        pass
+    return None
+
+
 def consult_gemini_flash_oracle(symbol, score, tech_data, news_data, fear_greed, macro_context="", market_bias_ctx=""):
     """
     Super-Brain AI Decision Reviewer using Google Gemini Flash Free API with Groq & Smart Quant Fallback.
@@ -320,28 +352,12 @@ def consult_gemini_flash_oracle(symbol, score, tech_data, news_data, fear_greed,
     
     def _try_one_oracle_key(args):
         model_name, key = args
-        key_label = get_key_label(key, keys_pool)
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
-            req = urllib.request.Request(url, data=json.dumps(payload).encode('utf-8'), headers={'Content-Type': 'application/json'})
-            with urllib.request.urlopen(req, timeout=10) as response:
-                res_data = json.loads(response.read().decode('utf-8'))
-                if "candidates" in res_data and len(res_data["candidates"]) > 0:
-                    text_res = res_data["candidates"][0]["content"]["parts"][0]["text"]
-                    if "```json" in text_res:
-                        text_res = text_res.split("```json")[1].split("```")[0]
-                    elif "```" in text_res:
-                        text_res = text_res.split("```")[1].split("```")[0]
-                    parsed_res = json.loads(text_res.strip())
-                    if "approved" in parsed_res and "confidence" in parsed_res:
-                        return (parsed_res, key_label)
-        except urllib.error.HTTPError as e:
-            if e.code in (400, 401, 403):
-                mark_key_invalid_permanent(key)
-            elif e.code in (429, 503):
-                mark_key_in_cooldown(key)
-        except Exception:
-            pass
+        res = _post_gemini_json_for_key(
+            model_name, key, keys_pool, payload,
+            required_fields=("approved", "confidence"), timeout=10,
+        )
+        if res and res[0] == "OK":
+            return (res[1], res[2])
         return None
 
     import concurrent.futures
@@ -449,7 +465,13 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     verdict_cache = getattr(sys, "_gemini_verdict_cache", {})
     sys._gemini_verdict_cache = verdict_cache
     hour_bucket = int(time.time() // 3600)
-    cand_sig = (hour_bucket, tuple(str(c.get("symbol", "")) for c in candidates_data_list[:5]))
+    cand_sig = (
+        hour_bucket,
+        tuple(
+            (str(c.get("symbol", "")), str(c.get("suggested_action") or c.get("quant_edge", {}).get("side", "")))
+            for c in candidates_data_list[:5]
+        ),
+    )
     cached_entry = verdict_cache.get(cand_sig)
     if cached_entry and (time.time() - cached_entry.get("ts", 0.0)) < 3500.0:
         print(f"⚡ [GEMINI CACHE 1H] Reutilizando dictamen online validado para {[c.get('symbol') for c in candidates_data_list[:3]]} (0ms).", flush=True)
@@ -611,7 +633,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         candidates_prompt_text += f"- 🎯 Gatillo 1M Sniper: Distancia EMA9={dist_1m_ema9:+.2f}% | Retesteo Base={is_sniper_pb} | Anti-FOMO={not is_fomo}\n"
         obv_trend_sym = mtf.get("obv_trend", "NEUTRAL")
         bid_vol_depth = ob.get("bid_vol_usdt", 0.0)
-        candidates_prompt_text += f"- 🌊 Flujo CVD, OBV & Libro: OBV={obv_trend_sym} | Bids={ob['bid_dominance_pct']}% (Muro Bids=${bid_vol_depth:,.0f} USDT) | {cvd_str}\n"
+        candidates_prompt_text += f"- 🌊 Flujo CVD, OBV & Libro: OBV={obv_trend_sym} | Bids={ob.get('bid_dominance_pct', 50.0)}% (Muro Bids=${bid_vol_depth:,.0f} USDT) | {cvd_str}\n"
         candidates_prompt_text += (
             f"- RSI 8 Capas: 1M={mtf.get('rsi_1m', ind.get('rsi_1m', '?'))} | 2M={mtf.get('rsi_2m', ind.get('rsi_2m', '?'))} | "
             f"5M={mtf.get('rsi_5m', ind.get('rsi_5m', '?'))} | 15M={ind.get('rsi_15m', '?')} | 30M={mtf.get('rsi_30m', '?')} | 1H={mtf.get('rsi_1h', ind.get('rsi_1h', '?'))} | "
@@ -720,6 +742,20 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         "gemini-3.1-flash-lite",
         "gemini-3.1-flash-lite-preview"
     ]
+
+    def _try_one_key(args):
+        """Try one Gemini API key for candidate committee review."""
+        model_name, key = args
+        res = _post_gemini_json_for_key(
+            model_name, key, keys_pool, payload,
+            required_fields=("selected_symbol",), timeout=12,
+        )
+        if res is None:
+            return None
+        status, parsed, key_label, used_model = res
+        if status == "INVALID_KEY":
+            return ("INVALID_KEY", None, used_model)
+        return (parsed, key_label, used_model)
 
     # 🚀 MODO SECUENCIAL INTELIGENTE CON FAILOVER ULTRA-RÁPIDO (MAX 5 intentos válidos/ciclo)
     MAX_KEY_ATTEMPTS = 5

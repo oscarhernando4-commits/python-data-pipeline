@@ -75,13 +75,13 @@ _WHITELIST_WINNERS = {
 _QE_1H_CACHE = getattr(sys, "_qe_1h_cache", {})
 sys._qe_1h_cache = _QE_1H_CACHE
 
-def _fetch_closed_1h_klines(symbol: str, limit: int = 600):
-    """Fetch closed 1H Binance klines, cached per symbol across reloads within the current closed 1H bar."""
+def _fetch_closed_1h_klines(symbol: str, limit: int = 600, cutoff_now_ms: int = None):
+    """Fetch closed 1H Binance klines pinned to a uniform cycle cutoff bar across all symbols."""
     import requests as _req
     global _QE_1H_CACHE
     _QE_1H_CACHE = getattr(sys, "_qe_1h_cache", {})
     sys._qe_1h_cache = _QE_1H_CACHE
-    now_ms = int(time.time() * 1000)
+    now_ms = int(cutoff_now_ms) if cutoff_now_ms else int(time.time() * 1000)
     last_closed_open = ((now_ms // 3600000) - 1) * 3600000
     cached = _QE_1H_CACHE.get(symbol)
     if cached and cached.get("hour_open") == last_closed_open:
@@ -608,10 +608,15 @@ def run_infinite_trading_matrix_cycle():
             #   - BEAR_CRASH (BTC 4H E21<E50 & RSI<=47): BEAR_SHORT (Futures SHORT si habilitado)
             #   Si Futures no está habilitado en el API key -> Preserva 100% USDT seguro en bear!
             # ═══════════════════════════════════════════════════════════════════
-            btc_1h_ind, btc_4h_ind = _fetch_closed_1h_klines("BTCUSDT", limit=600)
+            cycle_now_ms = int(time.time() * 1000)
+            btc_1h_ind, btc_4h_ind = _fetch_closed_1h_klines("BTCUSDT", limit=600, cutoff_now_ms=cycle_now_ms)
             macro_qe = quant_edge_engine.detect_macro_regime(btc_1h_ind, btc_4h_ind)
             allow_short_live = api_connector.is_futures_trading_enabled()
             cd_map_real = real_st_check.get("_symbol_side_cooldown", {}) if isinstance(real_st_check, dict) else {}
+            avail_fut_collat = (
+                float((real_st_check.get("_cached_usdt_free", 0.0) or 0.0))
+                + float((real_st_check.get("_cached_futures_usdt_free", 0.0) or 0.0))
+            ) if isinstance(real_st_check, dict) else 0.0
             now_sec_eval = time.time()
 
             print(
@@ -632,7 +637,7 @@ def run_infinite_trading_matrix_cycle():
             qe_ind_map = {}
             try:
                 with concurrent.futures.ThreadPoolExecutor(max_workers=12) as qe_ex:
-                    fut_map = {qe_ex.submit(_fetch_closed_1h_klines, s, 600): s for s in qe_eligible_syms}
+                    fut_map = {qe_ex.submit(_fetch_closed_1h_klines, s, 600, cycle_now_ms): s for s in qe_eligible_syms}
                     for fut in concurrent.futures.as_completed(fut_map):
                         sym_k = fut_map[fut]
                         try:
@@ -673,7 +678,11 @@ def run_infinite_trading_matrix_cycle():
                         )
                         if qe_sig is None:
                             diag_reasons.append(f"SIN_SETUP_{macro_qe['regime']}")
-                        elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(csym):
+                        elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(
+                            csym,
+                            collateral_usd=(avail_fut_collat if avail_fut_collat >= 5.0 else None),
+                            leverage=2,
+                        ):
                             diag_reasons.append(f"SIN_CONTRATO_FUTURES({csym})")
                         else:
                             # Cisne negro / delisting veto check

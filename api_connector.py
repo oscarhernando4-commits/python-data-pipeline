@@ -1272,12 +1272,37 @@ def _get_last_futures_close_price(symbol: str, fallback_price: float) -> float:
     return float(fallback_price)
 
 
-def is_futures_symbol_tradable(symbol: str) -> bool:
-    """Return True if symbol exists and is TRADING on Binance USD-M Futures."""
+def _extract_futures_symbol_filters(sym_info: dict):
+    """Extract (min_notional, step_str, tick_str, qty_precision) from Futures exchangeInfo entry."""
+    qty_precision = int(sym_info.get("quantityPrecision", 3))
+    min_notional = 5.0
+    step_str = ""
+    tick_str = "0.0001"
+    for f in sym_info.get("filters", []):
+        ft = f.get("filterType")
+        if ft in ("MIN_NOTIONAL", "NOTIONAL"):
+            min_notional = max(min_notional, float(f.get("notional", f.get("minNotional", 5.0))))
+        elif ft == "LOT_SIZE":
+            step_str = f.get("stepSize", "")
+        elif ft == "PRICE_FILTER":
+            tick_str = f.get("tickSize", "0.0001")
+    return min_notional, step_str, tick_str, qty_precision
+
+
+def is_futures_symbol_tradable(symbol: str, collateral_usd: float = None, leverage: int = 2) -> bool:
+    """Return True if symbol exists, is TRADING on USD-M Futures, and meets MIN_NOTIONAL when collateral is supplied."""
     try:
         sym_map = _get_futures_exchange_info()
         info = sym_map.get(symbol)
-        return bool(info and info.get("status") == "TRADING")
+        if not info or info.get("status") != "TRADING":
+            return False
+        if collateral_usd is not None and float(collateral_usd) > 0:
+            clean_collateral = int(float(collateral_usd) * 0.98 * 100) / 100.0
+            lev = max(1, min(3, int(leverage or 2)))
+            min_notional, _, _, _ = _extract_futures_symbol_filters(info)
+            if (clean_collateral * lev) < max(5.20, min_notional):
+                return False
+        return True
     except Exception:
         return True  # Non-blocking fallback; pre-flight in execute handles rejections
 
@@ -1287,16 +1312,50 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     clean_collateral = int(float(usdt_amount) * 0.98 * 100) / 100.0
     lev = max(1, min(3, int(leverage or 2)))
 
-    # Pre-check Futures tradability BEFORE transferring USDT from Spot to Futures
+    # Pre-check Futures tradability, MIN_NOTIONAL, and quantized order qty BEFORE moving USDT from Spot
     try:
         sym_map = _get_futures_exchange_info()
         sym_info = sym_map.get(symbol)
         if not sym_info or sym_info.get("status") != "TRADING":
             return {"error": f"{symbol} not tradable on Binance Futures"}
-    except Exception as e:
-        return {"error": f"Failed to verify Futures listing for {symbol}: {e}"}
+        min_notional, step_str, tick_str, qty_precision = _extract_futures_symbol_filters(sym_info)
+        target_notional = clean_collateral * lev
+        if target_notional < max(5.20, min_notional):
+            return {"error": f"Notional ${target_notional:.2f} below Futures MIN_NOTIONAL ${max(5.20, min_notional):.2f} for {symbol}"}
 
-    # 0. Ensure collateral is in Futures wallet (Auto-transfer from Spot)
+        price = get_symbol_price(symbol, is_futures=True) or 0.0
+        if price <= 0:
+            price_res = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/ticker/price", params={"symbol": symbol}, timeout=6).json()
+            price = float(price_res.get("price", 0.0))
+        if price <= 0:
+            return {"error": f"Invalid Futures price for {symbol}"}
+
+        raw_qty = target_notional / price
+        if step_str and float(step_str or 0) > 0:
+            qty_str = _quantize_by_step(raw_qty, step_str)
+        elif qty_precision == 0:
+            qty_str = str(int(raw_qty))
+        else:
+            step_fallback = "0." + "0" * (qty_precision - 1) + "1"
+            qty_str = _quantize_by_step(raw_qty, step_fallback)
+
+        if float(qty_str or 0) <= 0:
+            return {"error": f"Quantized Futures qty <= 0 for {symbol}"}
+
+        notional = float(qty_str) * price
+        if notional < max(5.05, min_notional):
+            return {"error": f"Quantized notional ${notional:.2f} < ${max(5.05, min_notional):.2f} for {symbol}"}
+
+        sl_move = abs(float(sl_pct)) / 100.0
+        tp_move = abs(float(tp_pct)) / 100.0
+        sl_raw = price * (1.0 + sl_move * 1.15)  # safety guard slightly outside soft Guardian floor
+        tp_raw = price * (1.0 - tp_move)
+        sl_str = _quantize_by_step(sl_raw, tick_str)
+        tp_str = _quantize_by_step(tp_raw, tick_str)
+    except Exception as e:
+        return {"error": f"Pre-flight Futures validation failed for {symbol}: {e}"}
+
+    # 0. Ensure collateral is in Futures wallet (Auto-transfer from Spot only after passing filters)
     tr_res = None
     try:
         f_balance = get_real_futures_usdt_balance()
@@ -1331,57 +1390,7 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     except Exception as le_err:
         return {"error": f"Futures leverage setup error for {symbol}: {le_err}"}
 
-    # 2. Fetch live Futures price & exchange filters
-    try:
-        price = get_symbol_price(symbol, is_futures=True) or 0.0
-        if price <= 0:
-            price_res = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/ticker/price", params={"symbol": symbol}, timeout=6).json()
-            price = float(price_res.get("price", 0.0))
-        if price <= 0:
-            return {"error": f"Invalid Futures price for {symbol}"}
-
-        qty_precision = int(sym_info.get("quantityPrecision", 3))
-        min_notional = 5.0
-        step_str = ""
-        tick_str = "0.0001"
-        for f in sym_info.get("filters", []):
-            ft = f.get("filterType")
-            if ft == "MIN_NOTIONAL":
-                min_notional = max(min_notional, float(f.get("notional", 5.0)))
-            elif ft == "LOT_SIZE":
-                step_str = f.get("stepSize", "")
-            elif ft == "PRICE_FILTER":
-                tick_str = f.get("tickSize", "0.0001")
-
-        target_notional = clean_collateral * lev
-        if target_notional < max(5.20, min_notional):
-            return {"error": f"Notional ${target_notional:.2f} below Futures MIN_NOTIONAL ${max(5.20, min_notional):.2f} for {symbol}"}
-
-        raw_qty = target_notional / price
-        if step_str and float(step_str or 0) > 0:
-            qty_str = _quantize_by_step(raw_qty, step_str)
-        elif qty_precision == 0:
-            qty_str = str(int(raw_qty))
-        else:
-            step_fallback = "0." + "0" * (qty_precision - 1) + "1"
-            qty_str = _quantize_by_step(raw_qty, step_fallback)
-
-        if float(qty_str or 0) <= 0:
-            return {"error": f"Quantized Futures qty <= 0 for {symbol}"}
-
-        notional = float(qty_str) * price
-        if notional < max(5.05, min_notional):
-            return {"error": f"Quantized notional ${notional:.2f} < ${max(5.05, min_notional):.2f} for {symbol}"}
-
-        sl_move = abs(float(sl_pct)) / 100.0
-        tp_move = abs(float(tp_pct)) / 100.0
-        sl_raw = price * (1.0 + sl_move * 1.15)  # safety guard slightly outside soft Guardian floor
-        tp_raw = price * (1.0 - tp_move)
-        sl_str = _quantize_by_step(sl_raw, tick_str)
-        tp_str = _quantize_by_step(tp_raw, tick_str)
-    except Exception as e:
-        return {"error": f"Failed to calculate Futures params: {e}"}
-
+    # 2. Order & safety parameters already pre-validated and quantized above before transfer_usdt
     # 3. Execute MARKET SELL to open SHORT (supports One-way & auto-retries Hedge Mode on -4061)
     hedge_mode = False
     try:
@@ -2792,7 +2801,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 (is_ai_top and vol_1m_now >= 0.20) or  # Soberanía IA en base fractal
                 is_spring or
                 is_wave2 or
-                is_cetus_rocket or
+                mtf_res.get("is_cetus_rocket_pattern", False) or
                 is_pre_pump or
                 is_30s_burst
             )
