@@ -736,13 +736,17 @@ def get_real_futures_usdt_balance():
 
 def get_symbol_price(symbol, is_futures=False):
     """
-    Ultra-resilient live price fetcher querying Futures mirrors (fapi) when is_futures=True
-    and Spot data-api/mirrors otherwise, preventing Spot/Futures basis divergence.
+    Ultra-resilient live price fetcher querying Futures mirrors (fapi, with 1000* alias support)
+    when is_futures=True and Spot data-api/mirrors otherwise, avoiding Spot/Futures scale divergence.
     """
     endpoints = []
     if is_futures:
-        endpoints.extend(f"{m}/fapi/v1/ticker/price?symbol={symbol}" for m in FAPI_MIRRORS)
-    endpoints.extend(f"{m}/api/v3/ticker/price?symbol={symbol}" for m in SPOT_PUBLIC_MIRRORS)
+        fut_sym = resolve_futures_symbol(symbol)
+        endpoints.extend(f"{m}/fapi/v1/ticker/price?symbol={fut_sym}" for m in FAPI_MIRRORS)
+        if fut_sym == str(symbol).upper().strip():
+            endpoints.extend(f"{m}/api/v3/ticker/price?symbol={symbol}" for m in SPOT_PUBLIC_MIRRORS)
+    else:
+        endpoints.extend(f"{m}/api/v3/ticker/price?symbol={symbol}" for m in SPOT_PUBLIC_MIRRORS)
 
     for url in endpoints:
         try:
@@ -783,13 +787,18 @@ def get_recent_kline_high(symbol, limit=5, start_time_ms=None):
 
 def get_klines(symbol: str, interval: str = "5m", limit: int = 3, is_futures: bool = False) -> list:
     """
-    Fetches raw OHLCV kline data from Binance public mirrors (Futures fapi mirrors first when is_futures=True).
+    Fetches raw OHLCV kline data from Binance public mirrors (Futures fapi with 1000* alias when is_futures=True).
     """
     mirrors = []
+    req_sym = symbol
     if is_futures:
+        req_sym = resolve_futures_symbol(symbol)
         mirrors.extend(f"{m}/fapi/v1/klines" for m in FAPI_MIRRORS)
-    mirrors.extend(f"{m}/api/v3/klines" for m in SPOT_PUBLIC_MIRRORS)
-    params = {"symbol": symbol, "interval": interval, "limit": limit}
+        if req_sym == str(symbol).upper().strip():
+            mirrors.extend(f"{m}/api/v3/klines" for m in SPOT_PUBLIC_MIRRORS)
+    else:
+        mirrors.extend(f"{m}/api/v3/klines" for m in SPOT_PUBLIC_MIRRORS)
+    params = {"symbol": req_sym, "interval": interval, "limit": limit}
     for url in mirrors:
         try:
             res = requests.get(url, params=params, timeout=4)
@@ -1234,10 +1243,35 @@ def _get_futures_exchange_info():
     return sym_map
 
 
+_FUTURES_1000_ALIASES = {"SHIBUSDT", "PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "BOMEUSDT", "XECUSDT"}
+
+
+def resolve_futures_symbol(symbol: str, sym_map: dict = None) -> str:
+    """Resolve Spot meme symbols (e.g. PEPEUSDT) to Binance USD-M 1000* contracts (1000PEPEUSDT)."""
+    clean = str(symbol or "").upper().strip()
+    if sym_map and isinstance(sym_map, dict):
+        if clean in sym_map:
+            return clean
+        prefixed = f"1000{clean}"
+        if prefixed in sym_map:
+            return prefixed
+        return clean
+    cached = _FUTURES_EXINFO_CACHE.get("symbols") or {}
+    if cached:
+        if clean in cached:
+            return clean
+        if f"1000{clean}" in cached:
+            return f"1000{clean}"
+    if clean in _FUTURES_1000_ALIASES:
+        return f"1000{clean}"
+    return clean
+
+
 def _cleanup_futures_symbol_and_sweep(symbol: str):
     """Cancel orphan Futures SL/TP orders and sweep free USDT >= $0.10 back to Spot."""
+    fut_sym = resolve_futures_symbol(symbol)
     try:
-        _futures_signed_request("DELETE", "/fapi/v1/allOpenOrders", {"symbol": symbol})
+        _futures_signed_request("DELETE", "/fapi/v1/allOpenOrders", {"symbol": fut_sym})
     except Exception:
         pass
     try:
@@ -1253,8 +1287,9 @@ def _cleanup_futures_symbol_and_sweep(symbol: str):
 
 def _get_last_futures_close_price(symbol: str, fallback_price: float) -> float:
     """Return latest closing BUY fill price from Futures userTrades, or fallback_price."""
+    fut_sym = resolve_futures_symbol(symbol)
     try:
-        res = _futures_signed_request("GET", "/fapi/v1/userTrades", {"symbol": symbol, "limit": 5})
+        res = _futures_signed_request("GET", "/fapi/v1/userTrades", {"symbol": fut_sym, "limit": 5})
         if res.status_code == 200:
             trades = res.json()
             if isinstance(trades, list):
@@ -1290,10 +1325,11 @@ def _extract_futures_symbol_filters(sym_info: dict):
 
 
 def is_futures_symbol_tradable(symbol: str, collateral_usd: float = None, leverage: int = 2) -> bool:
-    """Return True if symbol exists, is TRADING on USD-M Futures, and meets MIN_NOTIONAL when collateral is supplied."""
+    """Return True if symbol (or 1000* alias) is TRADING on USD-M Futures and meets MIN_NOTIONAL."""
     try:
         sym_map = _get_futures_exchange_info()
-        info = sym_map.get(symbol)
+        fut_sym = resolve_futures_symbol(symbol, sym_map)
+        info = sym_map.get(fut_sym)
         if not info or info.get("status") != "TRADING":
             return False
         if collateral_usd is not None and float(collateral_usd) > 0:
@@ -1315,20 +1351,21 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     # Pre-check Futures tradability, MIN_NOTIONAL, and quantized order qty BEFORE moving USDT from Spot
     try:
         sym_map = _get_futures_exchange_info()
-        sym_info = sym_map.get(symbol)
+        fut_sym = resolve_futures_symbol(symbol, sym_map)
+        sym_info = sym_map.get(fut_sym)
         if not sym_info or sym_info.get("status") != "TRADING":
-            return {"error": f"{symbol} not tradable on Binance Futures"}
+            return {"error": f"{symbol} ({fut_sym}) not tradable on Binance Futures"}
         min_notional, step_str, tick_str, qty_precision = _extract_futures_symbol_filters(sym_info)
         target_notional = clean_collateral * lev
         if target_notional < max(5.20, min_notional):
-            return {"error": f"Notional ${target_notional:.2f} below Futures MIN_NOTIONAL ${max(5.20, min_notional):.2f} for {symbol}"}
+            return {"error": f"Notional ${target_notional:.2f} below Futures MIN_NOTIONAL ${max(5.20, min_notional):.2f} for {fut_sym}"}
 
         price = get_symbol_price(symbol, is_futures=True) or 0.0
         if price <= 0:
-            price_res = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/ticker/price", params={"symbol": symbol}, timeout=6).json()
+            price_res = _request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v1/ticker/price", params={"symbol": fut_sym}, timeout=6).json()
             price = float(price_res.get("price", 0.0))
         if price <= 0:
-            return {"error": f"Invalid Futures price for {symbol}"}
+            return {"error": f"Invalid Futures price for {fut_sym}"}
 
         raw_qty = target_notional / price
         if step_str and float(step_str or 0) > 0:
@@ -1340,11 +1377,11 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
             qty_str = _quantize_by_step(raw_qty, step_fallback)
 
         if float(qty_str or 0) <= 0:
-            return {"error": f"Quantized Futures qty <= 0 for {symbol}"}
+            return {"error": f"Quantized Futures qty <= 0 for {fut_sym}"}
 
         notional = float(qty_str) * price
         if notional < max(5.05, min_notional):
-            return {"error": f"Quantized notional ${notional:.2f} < ${max(5.05, min_notional):.2f} for {symbol}"}
+            return {"error": f"Quantized notional ${notional:.2f} < ${max(5.05, min_notional):.2f} for {fut_sym}"}
 
         sl_move = abs(float(sl_pct)) / 100.0
         tp_move = abs(float(tp_pct)) / 100.0
@@ -1376,26 +1413,26 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
 
     # 1. Force Isolated Margin & Leverage (fail-closed if leverage/margin setup fails)
     try:
-        m_res = _futures_signed_request("POST", "/fapi/v1/marginType", {"symbol": symbol, "marginType": "ISOLATED"})
+        m_res = _futures_signed_request("POST", "/fapi/v1/marginType", {"symbol": fut_sym, "marginType": "ISOLATED"})
         m_json = m_res.json() if m_res is not None else {}
         if m_res.status_code != 200 and not (isinstance(m_json, dict) and m_json.get("code") == -4046):
-            return {"error": f"Futures ISOLATED margin rejected for {symbol}: {m_json}"}
+            return {"error": f"Futures ISOLATED margin rejected for {fut_sym}: {m_json}"}
     except Exception as me:
-        return {"error": f"Futures ISOLATED margin error for {symbol}: {me}"}
+        return {"error": f"Futures ISOLATED margin error for {fut_sym}: {me}"}
     try:
-        l_res = _futures_signed_request("POST", "/fapi/v1/leverage", {"symbol": symbol, "leverage": lev})
+        l_res = _futures_signed_request("POST", "/fapi/v1/leverage", {"symbol": fut_sym, "leverage": lev})
         l_json = l_res.json() if l_res is not None else {}
         if l_res.status_code != 200 and not (isinstance(l_json, dict) and "leverage" in l_json):
-            return {"error": f"Futures leverage {lev}x rejected for {symbol}: {l_json}"}
+            return {"error": f"Futures leverage {lev}x rejected for {fut_sym}: {l_json}"}
     except Exception as le_err:
-        return {"error": f"Futures leverage setup error for {symbol}: {le_err}"}
+        return {"error": f"Futures leverage setup error for {fut_sym}: {le_err}"}
 
     # 2. Order & safety parameters already pre-validated and quantized above before transfer_usdt
     # 3. Execute MARKET SELL to open SHORT (supports One-way & auto-retries Hedge Mode on -4061)
     hedge_mode = False
     try:
         order_params = {
-            "symbol": symbol,
+            "symbol": fut_sym,
             "side": "SELL",
             "type": "MARKET",
             "quantity": qty_str,
@@ -1419,7 +1456,7 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     for sl_tp_type, stop_str, order_type in [("SL", sl_str, "STOP_MARKET"), ("TP", tp_str, "TAKE_PROFIT_MARKET")]:
         try:
             safety_params = {
-                "symbol": symbol,
+                "symbol": fut_sym,
                 "side": "BUY",
                 "type": order_type,
                 "stopPrice": stop_str,
@@ -1436,30 +1473,32 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     entry_data["_collateral_usd"] = clean_collateral
     entry_data["_fallback_price"] = price
     entry_data["_fallback_qty"] = float(qty_str)
+    entry_data["_futures_symbol"] = fut_sym
     entry_data["_position_side"] = "SHORT" if hedge_mode else "BOTH"
     return entry_data
 
 
 def execute_real_futures_market_close(symbol, quantity=None):
     """Close an active SHORT position, handle already-closed exchange SL/TP (-2022), cancel orphan orders, and sweep USDT to Spot."""
+    fut_sym = resolve_futures_symbol(symbol)
     pos_side = None
     live_pos = None
     live_pos_verified = False
     try:
-        p_res = _futures_signed_request("GET", "/fapi/v2/positionRisk", {"symbol": symbol})
+        p_res = _futures_signed_request("GET", "/fapi/v2/positionRisk", {"symbol": fut_sym})
         if p_res.status_code == 200:
             p_list = p_res.json()
             live_pos_verified = isinstance(p_list, list)
             if live_pos_verified:
                 live_pos = next(
-                    (p for p in p_list if p.get("symbol") == symbol and float(p.get("positionAmt", 0.0)) != 0.0),
+                    (p for p in p_list if p.get("symbol") == fut_sym and float(p.get("positionAmt", 0.0)) != 0.0),
                     None,
                 )
     except Exception:
         pass
 
     if live_pos_verified and live_pos is None:
-        _cleanup_futures_symbol_and_sweep(symbol)
+        _cleanup_futures_symbol_and_sweep(fut_sym)
         return {"status": "ALREADY_CLOSED_EXCHANGE"}
 
     if live_pos:
@@ -1468,13 +1507,14 @@ def execute_real_futures_market_close(symbol, quantity=None):
             quantity = live_qty
         pos_side = live_pos.get("positionSide")
     if not quantity or float(quantity) <= 0:
-        return {"error": f"No open Futures position quantity found for {symbol}"}
+        return {"error": f"No open Futures position quantity found for {fut_sym}"}
 
     qty_precision = 3
     step_str = ""
     try:
         sym_map = _get_futures_exchange_info()
-        sym_info = sym_map.get(symbol)
+        fut_sym = resolve_futures_symbol(symbol, sym_map)
+        sym_info = sym_map.get(fut_sym)
         if sym_info:
             qty_precision = int(sym_info.get("quantityPrecision", 3))
             for f in sym_info.get("filters", []):
@@ -1493,7 +1533,7 @@ def execute_real_futures_market_close(symbol, quantity=None):
 
     try:
         close_params = {
-            "symbol": symbol,
+            "symbol": fut_sym,
             "side": "BUY",
             "type": "MARKET",
             "quantity": qty_str,
@@ -1513,20 +1553,20 @@ def execute_real_futures_market_close(symbol, quantity=None):
         # Exchange SL/TP may have closed position between 1s heartbeat ticks (-2022 ReduceOnly rejected)
         if isinstance(res_json, dict) and res_json.get("code") == -2022:
             try:
-                p2 = _futures_signed_request("GET", "/fapi/v2/positionRisk", {"symbol": symbol})
+                p2 = _futures_signed_request("GET", "/fapi/v2/positionRisk", {"symbol": fut_sym})
                 if p2.status_code == 200 and isinstance(p2.json(), list):
                     still_open = any(
-                        p.get("symbol") == symbol and float(p.get("positionAmt", 0.0)) != 0.0
+                        p.get("symbol") == fut_sym and float(p.get("positionAmt", 0.0)) != 0.0
                         for p in p2.json()
                     )
                     if not still_open:
-                        _cleanup_futures_symbol_and_sweep(symbol)
+                        _cleanup_futures_symbol_and_sweep(fut_sym)
                         return {"status": "ALREADY_CLOSED_EXCHANGE"}
             except Exception:
                 pass
 
         if "orderId" in res_json or res_json.get("status") == "FILLED":
-            _cleanup_futures_symbol_and_sweep(symbol)
+            _cleanup_futures_symbol_and_sweep(fut_sym)
         return res_json
     except Exception as e:
         return {"error": str(e)}
@@ -2317,7 +2357,8 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     sh_res = execute_real_futures_market_short(cand_sym, usdt_free, leverage=2, sl_pct=sl_pct_q, tp_pct=tp_pct_q)
                     if isinstance(sh_res, dict) and ("orderId" in sh_res or sh_res.get("status") == "FILLED"):
                         time.sleep(0.5)
-                        live_fpos = next((p for p in get_real_futures_positions() if p.get("symbol") == cand_sym), None)
+                        _fut_match = resolve_futures_symbol(cand_sym)
+                        live_fpos = next((p for p in get_real_futures_positions() if p.get("symbol") in (cand_sym, _fut_match)), None)
                         actual_ep = float(live_fpos.get("entryPrice", 0.0)) if live_fpos else 0.0
                         actual_qty = abs(float(live_fpos.get("positionAmt", 0.0))) if live_fpos else 0.0
                         if actual_ep <= 0:

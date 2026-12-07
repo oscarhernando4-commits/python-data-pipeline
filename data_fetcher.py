@@ -2,61 +2,8 @@ import requests
 import json
 import os
 import time
-from datetime import datetime
 
 CMC_API_KEY = os.getenv("CMC_API_KEY", "")
-
-def get_cmc_top_coins():
-    """Fetches top coins by Market Cap from CMC. Runs every 10 mins."""
-    if not CMC_API_KEY:
-        return []
-    
-    # Check if we should use cached CMC data to save quota (every 10 mins)
-    cache_file = "cmc_cache.json"
-    if os.path.exists(cache_file):
-        if time.time() - os.path.getmtime(cache_file) < 600:
-            try:
-                with open(cache_file, "r") as f:
-                    return json.load(f)
-            except:
-                pass
-
-    print(f"[{datetime.now().isoformat()}] Fetching top cryptos from CoinMarketCap...")
-    headers = {
-        'Accepts': 'application/json',
-        'X-CMC_PRO_API_KEY': CMC_API_KEY,
-    }
-    params = {'start': '1', 'limit': '300', 'convert': 'USD'}
-    
-    try:
-        res = requests.get('https://pro-api.coinmarketcap.com/v1/cryptocurrency/listings/latest', headers=headers, params=params, timeout=10)
-        res.raise_for_status()
-        cmc_symbols = [coin['symbol'] for coin in res.json().get('data', [])]
-        print(f"CMC API exitosa. Se obtuvieron {len(cmc_symbols)} símbolos (Market Cap).")
-        with open(cache_file, "w") as f:
-            json.dump(cmc_symbols, f)
-        return cmc_symbols
-    except Exception as e:
-        print(f"Fallo CMC (cuota/red): {e}")
-        return []
-
-def get_binance_top_volume_coins(valid_pairs):
-    """Fetches top coins by 24H Volume from Binance directly (100% Free).
-    Enforces minimum $5,000,000 USD volume to ensure deep institutional liquidity and tight spreads."""
-    print("Obteniendo clasificación por volumen 24H nativo de Binance (Mínimo $5M USD)...")
-    try:
-        ticker_res = requests.get('https://data-api.binance.vision/api/v3/ticker/24hr', timeout=10)
-        tickers = ticker_res.json()
-        # Exclude coins with 24h volume < $5,000,000 USD (Ensures deep institutional liquidity & 0.02% spread)
-        usdt_tickers = [t for t in tickers if t['symbol'] in valid_pairs and float(t.get('quoteVolume', 0)) >= 5000000.0]
-        usdt_tickers.sort(key=lambda x: float(x['quoteVolume']), reverse=True)
-        # Take top 100 by volume
-        vol_symbols = [t['symbol'].replace('USDT', '') for t in usdt_tickers[:100]]
-        print(f"Binance API exitosa. Se obtuvieron {len(vol_symbols)} símbolos con Volumen >= $5M USD.")
-        return vol_symbols
-    except Exception as e:
-        print(f"Fallo Binance 24H Volume: {e}")
-        return []
 
 import multi_timeframe_analyzer
 
@@ -94,8 +41,17 @@ OFFICIAL_TOP_100_CMC_SYMBOLS = [
     'BONK', 'FLOKI', 'WIF', 'IMX', 'OP', 'STRK'
 ]
 
-def update_top_pairs():
-    print(f"Fetching valid Binance USDT pairs for Top 100 Market Universe (IMMUTABLE LIST — NO backfill)...")
+def update_top_pairs(force_refresh: bool = False):
+    pairs_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "top_100_pairs.json")
+    if not force_refresh and os.path.exists(pairs_file) and (time.time() - os.path.getmtime(pairs_file)) < 1800:
+        try:
+            with open(pairs_file, "r", encoding="utf-8") as f:
+                cached_pairs = json.load(f)
+            if isinstance(cached_pairs, list) and len(cached_pairs) >= 30:
+                return
+        except Exception:
+            pass
+    print("Fetching valid Binance USDT pairs for Top 100 Market Universe (IMMUTABLE LIST — NO backfill)...")
     try:
         binance_res = requests.get('https://data-api.binance.vision/api/v3/exchangeInfo', timeout=10)
         binance_res.raise_for_status()

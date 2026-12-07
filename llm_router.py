@@ -182,8 +182,16 @@ def get_next_gemini_key():
     _advance_key_index(get_key_label(key, keys))
     return key
 
+QUANT_GEMINI_MODELS = [
+    ("gemini-4-hydrogen", {"thinkingConfig": {"thinkingLevel": "low"}}),
+    ("gemini-3.5-flash-lite", {"thinkingConfig": {"thinkingLevel": "minimal"}}),
+    ("gemini-2.5-flash-lite", {}),
+    ("gemini-3.1-flash-lite", {}),
+]
+
+
 def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fields=("selected_symbol",), timeout=12):
-    """Post a JSON prompt to Gemini REST with one key and manage key cooldown/invalidation."""
+    """Post a JSON prompt to Gemini REST with one key and classify HTTP 401/429/503 cleanly."""
     key_label = get_key_label(key, keys_pool)
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
@@ -207,179 +215,39 @@ def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fiel
         if e.code in (400, 401, 403):
             mark_key_invalid_permanent(key)
             return ("INVALID_KEY", None, None, model_name)
-        if e.code in (429, 503):
+        if e.code == 429:
             mark_key_in_cooldown(key)
+            return ("RATE_LIMIT", None, None, model_name)
+        if e.code in (500, 502, 503, 504):
+            return ("MODEL_OVERLOAD", None, None, model_name)
     except Exception:
         pass
     return None
 
 
 def consult_gemini_flash_oracle(symbol, score, tech_data, news_data, fear_greed, macro_context="", market_bias_ctx=""):
-    """
-    Super-Brain AI Decision Reviewer using Google Gemini Flash Free API with Groq & Smart Quant Fallback.
-    Guarantees 100% Uptime for AI Trade Approval.
-    """
-    import time_series_memory
-    import extreme_events_memory
-    import multi_timeframe_analyzer
-    
-    # 1. Fast Mathematical Pre-Filter (Pre-LLM Gatekeeper)
-    mtf_info = multi_timeframe_analyzer.analyze_multi_timeframe_candles(symbol)
-    is_falling_knife = mtf_info.get("is_falling_knife", False)
-    is_dead_cat = mtf_info.get("is_dead_cat_bounce", False)
-    is_macro_bear = mtf_info.get("is_macro_bearish_dominance", False)
-    is_pre_pump = mtf_info.get("is_pre_pump_signal", False)
-    
-    if is_falling_knife or is_dead_cat:
-        return {
-            "approved": False,
-            "confidence": 0,
-            "action": "HOLD",
-            "reasoning": f"🛡️ [VETO PRE-LLM] {symbol} descartado matemáticamente por Falling Knife / Trampa Dead Cat Bounce (Caída 24h: {mtf_info.get('price_change_24h_pct', 0):+.1f}%)."
-        }
-    
-    # Check Groq fallback if Gemini is on cooldown
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    
-    all_keys = get_gemini_api_keys()
-    if not all_keys and not groq_key:
-        print("💡 [EVALUADOR CUÁNTICO DE RESPALDO] Reemplazando IA en pausa por Evaluador Técnico Inteligente...")
-        # Smart Quantitative Fallback Engine
-        vol_surge = tech_data.get("volume_surge_ratio", 1.0)
-        rsi_2m = tech_data.get("rsi_2m", tech_data.get("rsi_15m", 50.0))
-        ma25_ok = tech_data.get("price", 0) >= tech_data.get("ma25_15m", 0) if tech_data.get("ma25_15m", 0) > 0 else True
-        
-        if score >= 58 and rsi_2m <= 68 and ma25_ok and not is_macro_bear:
-            return {
-                "approved": True,
-                "confidence": 88,
-                "action": "BUY_LONG",
-                "reasoning": f"🧠 [EVALUADOR CUÁNTICO A+] Candidata {symbol} aprobada por alta confluencia técnica (Score={score} Pts, VolSurge={vol_surge:.1f}x, RSI 2m={rsi_2m:.1f})."
-            }
-        else:
-            return {
-                "approved": False,
-                "confidence": 40,
-                "action": "HOLD",
-                "reasoning": f"🛡️ [EVALUADOR CUÁNTICO] Candidata {symbol} en filtro de protección (Score={score} Pts, VolSurge={vol_surge:.1f}x). Preservando capital."
-            }
-    import learning_engine
-    
-    pattern_summary = time_series_memory.get_multi_cycle_pattern_summary(symbol)
-    extreme_context = extreme_events_memory.get_symbol_extreme_context(symbol)
-    
-    # RAG: Extract Learned Rules from the 99 Testnet Simulations
-    mem = learning_engine.load_memory()
-    blocked_rules = "\n    - ".join(mem["learned_rules"]["blocked_patterns"][-5:]) # Get latest 5
-    boosted_rules = "\n    - ".join(mem["learned_rules"]["boosted_patterns"][-5:])
-    
-    # RAG: Extract Dynamic Executive Learning Summary
-    exec_learning_summary = learning_engine.get_executive_learning_summary(mem)
-
-    import data_fetcher
-    binance_sent = data_fetcher.get_binance_institutional_sentiment(symbol)
-    binance_sent_str = f"Binance Trader Long/Short Ratio: {binance_sent.get('long_short_ratio', 1.0):.2f} (Long: {binance_sent.get('long_account_pct', 50):.1f}%, Short: {binance_sent.get('short_account_pct', 50):.1f}%) | Verdict: {binance_sent.get('sentiment_label', 'NEUTRAL')}"
-
-    import beta_correlation_engine
-    beta_info = beta_correlation_engine.calculate_beta_correlation(symbol)
-    beta_str = f"Rho BTC: {beta_info.get('rho', 0.5):.2f} | Beta: {beta_info.get('beta', 1.0):.2f} | Clasificación: {beta_info.get('correlation_label')}"
-
-    import order_flow_analyzer
-    of_info = order_flow_analyzer.analyze_order_flow_cvd(symbol)
-    of_str = f"Velocidad: {of_info.get('trade_speed_per_sec', 1.0):.2f} trades/sec | Taker Buy: {of_info.get('buy_aggression_pct', 50):.1f}% | CVD Delta: {of_info.get('cvd_delta_usd', 0.0):+.2f} USD | Dictamen Order Flow: {of_info.get('verdict')}"
-
-    indicators = tech_data.get('indicators', {})
-    risk_plan = tech_data.get('institutional_risk_plan', {})
-    
-    mtf_alignment = mtf_info.get("timeframe_alignment", {})
-    mtf_score = mtf_info.get("multi_tf_score", 50)
-    mtf_range_1d = mtf_info.get("price_expansion_1d_pct", 0.0)
-    
-    print(f"🧠 Consultando al Súper-Cerebro Gemini AI para {symbol} (Score: {score} Pts, MTF 1H/4H: {mtf_alignment.get('1h', 'NEUTRAL')}/{mtf_alignment.get('4h', 'NEUTRAL')})...")
-    
-    prompt_text = f"""
-    Eres un Trader Cuantitativo Institucional Senior y Cazador Activo de Oportunidades A+ (Súper-Cerebro Adaptativo).
-    Tu objetivo es lograr operaciones victoriosas de alta frecuencia intradía para {symbol} en SPOT LONG.
-
-    ANÁLISIS DE MICROESTRUCTURA DE VELAS DE 15 MINUTOS (15M - CRITERIO PRINCIPAL DE DECISIÓN):
-    - {mtf_info.get('pattern_15m_summary', 'Análisis 15m activo')}
-    - Rango de Volatilidad 1D: {mtf_range_1d}% | Calificación MTF: {mtf_score}/100
-    - Alineación: 2m={mtf_alignment.get('2m')}, 5m={mtf_alignment.get('5m')}, 15m={mtf_alignment.get('15m')}, 1h={mtf_alignment.get('1h')}, 4h={mtf_alignment.get('4h')}
-    
-    {exec_learning_summary}
-
-    DATOS EN TIEMPO REAL PARA {symbol}:
-    - Puntaje Técnico Cuantitativo: {score} / 100 Pts | FII (Inyección Capital Suelo): {mtf_info.get('fii_score', 0)}/100
-    - RSI 15M: {mtf_info.get('rsi_structure', {}).get('rsi_15m', indicators.get('rsi_15m', 'N/A'))}
-    - MACD Histograma 15M: {mtf_info.get('macd_hist_15m', indicators.get('macd_hist_15m', 0.0))}
-    - Volume Surge: {mtf_info.get('vol_surge_15m', indicators.get('volume_surge', 'N/A'))}x
-    - Bollinger %B 15M: {mtf_info.get('pct_b_15m', 'N/A')}
-    - Pre-Pump Detectado: {is_pre_pump} | Agotamiento Cima: {mtf_info.get('is_overbought_exhaustion', False)}
-    - Sentimiento Binance: {binance_sent_str}
-    - Order Flow & CVD: {of_str}
-    - Beta BTC: {beta_str}
-    - Macro Context: {macro_context if macro_context else "Neutral"}
-
-    DIRECTRICES DE DECISIÓN DEL SÚPER-CEREBRO:
-    1. Si {symbol} presenta acumulación en suelo (FII >= 50 o soporte limpio en 15M/1H), VolSurge >= 0.7x, y no es Falling Knife, APRUEBA con alta confianza (approved: true, action: "BUY_LONG", confidence: 75-95).
-    2. Si el activo está sobre-extendido (>2.5% de MA7), en caída libre activa o sin volumen comprador (<0.4x), rechaza (approved: false, action: "HOLD").
-    3. Nuestro sistema opera en SPOT con Trailing Stop automático de 3 Fases (-0.80% en 3min, SL -1.50% máx).
-
-    RESPONDE ÚNICAMENTE EN FORMATO JSON CON ESTA ESTRUCTURA EXACTA:
-    {{
-        "approved": true o false,
-        "confidence": entero de 0 a 100,
-        "reasoning": "explicación concisa en español de 1 oración",
-        "action": "BUY_LONG" o "HOLD"
-    }}
-    """
-    
-    payload = {
-        "contents": [{"parts": [{"text": prompt_text}]}],
-        "generationConfig": {
-            "temperature": 0.10,
-            "maxOutputTokens": 2048,
-            "responseMimeType": "application/json"
-        }
+    """Deprecated compatibility shim delegating single-symbol checks to review_top_candidates."""
+    synthetic_cand = [{
+        "symbol": symbol,
+        "score": int(score or 0),
+        "suggested_action": "BUY_LONG",
+        "tech_data": tech_data or {},
+    }]
+    res = review_top_candidates(
+        synthetic_cand,
+        news_data=news_data or {},
+        fear_greed=fear_greed or {"score": 50, "sentiment": "Neutral"},
+        macro_context=macro_context,
+        market_bias_ctx=market_bias_ctx,
+    )
+    if res.get("selected_symbol") == symbol and res.get("approved"):
+        return res
+    return {
+        "approved": False,
+        "confidence": int(res.get("confidence", 0) or 0),
+        "action": "HOLD",
+        "reasoning": res.get("reasoning", "Preservación de capital."),
     }
-    
-    models_to_try = [
-        "gemini-3.1-flash-lite",
-        "gemini-3.1-flash-lite-preview"
-    ]
-    
-    keys_pool = get_gemini_api_keys()
-    
-    def _try_one_oracle_key(args):
-        model_name, key = args
-        res = _post_gemini_json_for_key(
-            model_name, key, keys_pool, payload,
-            required_fields=("approved", "confidence"), timeout=10,
-        )
-        if res and res[0] == "OK":
-            return (res[1], res[2])
-        return None
-
-    import concurrent.futures
-
-    for model_name in models_to_try:
-        rr_idx = _get_key_index()
-        keys_rotated = [keys_pool[(i + rr_idx) % len(keys_pool)] for i in range(len(keys_pool))]
-        tasks = [(model_name, k) for k in keys_rotated]
-        try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=len(keys_rotated)) as executor:
-                futures = {executor.submit(_try_one_oracle_key, t): t for t in tasks}
-                for future in concurrent.futures.as_completed(futures, timeout=12):
-                    result = future.result()
-                    if result is not None:
-                        parsed_res, key_label = result
-                        _advance_key_index(key_label)
-                        return parsed_res
-        except Exception:
-            continue
-
-    print("🛡️ VETO DE SEGURIDAD: Súper-Cerebro fuera de línea. Candado de CERO compras activado.")
-    return {"approved": False, "confidence": 0, "action": "HOLD", "reasoning": "Veto de Seguridad: Súper-Cerebro IA fuera de línea (Preservación de Liquidez)"}
 
 # Function alias for universal compatibility across trading engines
 review_trade_decision = consult_gemini_flash_oracle
@@ -482,304 +350,144 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         print("⏸️ [KEY POOL] Todas las claves Gemini en cooldown activo — activando Evaluador Cuántico en 0ms sin esperas.", flush=True)
         return _build_quant_fallback_verdict(candidates_data_list)
 
-    import time_series_memory
-    import extreme_events_memory
-    import learning_engine
-
-    mem = learning_engine.load_memory()
-    exec_learning_summary = learning_engine.get_executive_learning_summary(mem)
-
     import orderbook_analyzer
     import sector_analyzer
-
-    # Extract sector rotation summary across candidates map
-    symbol_map = {c["symbol"]: c for c in candidates_data_list}
-    sector_summary = sector_analyzer.analyze_sector_rotation(symbol_map)
+    import quant_database
 
     candidates_prompt_text = ""
     for cand in candidates_data_list:
-        sym = cand['symbol']
-        score = cand['score']
-        action = cand.get('suggested_action') or ('SELL_SHORT' if cand.get('quant_edge', {}).get('side') == 'SHORT' else 'BUY_LONG')
-        tech = cand.get('tech_data', {})
-        ind = tech.get('indicators', {})
-        mtf = tech.get('mtf_analysis', {})
-        pat = time_series_memory.get_multi_cycle_pattern_summary(sym)
-        specific_n = news_data.get('specific_news', {}).get(sym, [])
+        sym = cand["symbol"]
+        score = int(cand.get("score", 0) or 0)
+        qe_info = cand.get("quant_edge") if isinstance(cand.get("quant_edge"), dict) else {}
+        action = cand.get("suggested_action") or ("SELL_SHORT" if qe_info.get("side") == "SHORT" else "BUY_LONG")
+        is_short_cand = (action == "SELL_SHORT")
+        specific_n = news_data.get("specific_news", {}).get(sym, []) if isinstance(news_data, dict) else []
         sec = sector_analyzer.get_symbol_sector(sym)
-        ob = orderbook_analyzer.fetch_orderbook_depth(sym)
-        
-        is_pre_pump = mtf.get('is_pre_pump_signal', False)
-        is_knife = mtf.get('is_falling_knife', False)
-        is_dead_cat = mtf.get('is_dead_cat_bounce', False)
-        is_macro_bear = mtf.get('is_macro_bearish_dominance', False)
-        gbm_z = mtf.get('gbm_zscore', ind.get('gbm_zscore', 0.0))
-        chg_24h = mtf.get('price_change_24h_pct', 0.0)
-        is_cetus_pattern = mtf.get('is_cetus_rocket_pattern', False)
-        cetus_tag = " [🚀 PATRÓN COHETE - PRIORIDAD MÁXIMA]" if is_cetus_pattern else ""
-        fii = mtf.get('fii_score', 0)
-        fii_tag = " [🏔️ FII A+ >= 60 - INYECCIÓN SUELO]" if fii >= 60 else (" [⚡ FII 40-59]" if fii >= 40 else "")
-        
-        c1d = round(mtf.get('range_position_1d', 0.5) * 100)
-        c4h = round(mtf.get('range_position_4h', 0.5) * 100)
-        c1h = round(mtf.get('range_position_1h', 0.5) * 100)
-        c30m = round(mtf.get('range_position_30m', 0.5) * 100)
-        c15m = round(mtf.get('range_position_15m', 0.5) * 100)
-        c5m = round(mtf.get('range_position_5m', 0.5) * 100)
-        c2m = round(mtf.get('range_position_2m', 0.5) * 100)
-        c1m = round(mtf.get('range_position_1m', 0.5) * 100)
-        dist_to_24h_high = mtf.get('dist_to_24h_high_pct', 999.0)
-        is_at_daily_ceiling = mtf.get('is_at_daily_resistance_ceiling', False)
-        dist_ma7 = mtf.get('dist_from_15m_ma7_pct', 0.0)
-        dist_1m_ema9 = mtf.get('dist_from_1m_ema9_pct', 0.0)
-        is_sniper_pb = mtf.get('is_1m_sniper_pullback', True)
-        is_fomo = mtf.get('is_1m_fomo_extension', False)
-        is_overext = mtf.get('is_overextended_15m', False)
-        tf_10s = mtf.get('timeframe_alignment', {}).get('10s', 'BEARISH')
-        tf_30s = mtf.get('timeframe_alignment', {}).get('30s', 'BEARISH')
-        cvd_str = ob.get('cvd_status', '⚪ CVD Neutral')
-        
-        dna = mtf.get('dna_profile', {})
-        dna_str = f"{dna.get('dna_label', 'Estándar')} | Reputación: {dna.get('reputation', 'Neutral')} | Holgura Óptima: {dna.get('optimal_trailing_slack_pct', 0.50):.2f}% | Expansión Objetivo: +{dna.get('optimal_target_expansion_pct', 2.50):.2f}%"
-
-        pred = mtf.get('predictive_dna', {})
-        pump_prob = pred.get('pump_probability_pct', 50)
-        dump_risk = pred.get('dump_risk_pct', 20)
-        pred_label = pred.get('predictive_label', 'Neutral')
-        catalysts_str = ", ".join(pred.get('active_pump_catalysts', [])) if pred.get('active_pump_catalysts') else "En desarrollo"
-        warnings_str = ", ".join(pred.get('active_dump_warnings', [])) if pred.get('active_dump_warnings') else "Ninguna advertencia"
-
-        # ── ADN v2: Time-of-Day, BTC Guard, Funding Rate, Sector Heat ──────────
-        time_dna = mtf.get('time_of_day_dna', {})
-        time_mult = time_dna.get('final_time_multiplier', 1.0)
-        time_sess = time_dna.get('session_label', 'N/A')
-        time_blackout = time_dna.get('is_blackout_hour', False)
-        time_peak = time_dna.get('is_token_peak_hour', False)
-        time_veto = time_dna.get('hard_veto_entry', False)
-        time_expl = time_dna.get('explanation', '')
-
-        btc_guard = mtf.get('btc_dominance_guard', {})
-        btc_status = btc_guard.get('btc_status', 'UNKNOWN')
-        btc_impact = btc_guard.get('altcoin_impact', 'NEUTRAL')
-        btc_1h_chg = btc_guard.get('btc_1h_change_pct', 0)
-        btc_avoid = btc_guard.get('should_avoid_altcoins', False)
-
-        fund_dna = mtf.get('funding_rate_dna', {})
-        fund_signal = fund_dna.get('funding_signal', 'UNKNOWN')
-        fund_rate = fund_dna.get('funding_rate_pct', 0.0)
-        fund_dump_risk = fund_dna.get('dump_risk_from_funding', False)
-        fund_squeeze = fund_dna.get('squeeze_opportunity', False)
-
-        sector_heat = mtf.get('sector_heat_dna', {})
-        token_sector = sector_heat.get('token_sector', 'Other')
-        sector_hot = sector_heat.get('is_in_hot_sector', False)
-        hottest_sec = sector_heat.get('hottest_sector', 'N/A')
-
-        anti_reentry = mtf.get('anti_reentry_check', {})
-        already_traded = anti_reentry.get('already_traded_today', False)
-
-        # ── ADN v3: Dynamic Asset Phenotype & Operational Guidelines ──────────
-        arch_dna = mtf.get('archetype_dna', {})
-        if not arch_dna:
-            try:
-                import adaptive_asset_dna
-                arch_dna = adaptive_asset_dna.get_asset_dna_archetype(sym, mtf.get('atr_pct_15m', 0.30))
-            except Exception:
-                arch_dna = {"label": "General", "initial_sl_pct": -2.00, "max_stagnation_minutes": 35, "guideline_for_ai": "Estándar"}
-        arch_lbl = arch_dna.get('label', 'General')
-        arch_guide = arch_dna.get('guideline_for_ai', '')
-        arch_sl = arch_dna.get('initial_sl_pct', -2.00)
-        arch_tmax = arch_dna.get('max_stagnation_minutes', 60)
-
-        floor_lbl = mtf.get('floor_structure_label', '⚪ ESPERANDO GIRO')
-        is_15m_casc = mtf.get('is_15m_red_cascade', False)
-        sniper_lbl = mtf.get('sniper_timing_label', '⏳ CONSOLIDANDO BASE')
-        double_btm_lbl = mtf.get('double_bottom_label', '🟢 GIRO DIRECTO EN V')
-
-        candidates_prompt_text += f"\nCANDIDATO: {sym} (Sector: {sec} | Acción Sugerida: {action}){cetus_tag}{fii_tag}\n"
-        qe_info = cand.get("quant_edge")
-        if isinstance(qe_info, dict) and qe_info:
-            candidates_prompt_text += (
-                f"- 🎯 MOTOR QUANT DUAL: Setup={qe_info.get('setup')} | Side={qe_info.get('side')} | "
-                f"RégimenBTC={qe_info.get('macro_regime')} | RS_8H={qe_info.get('rs_8h_pct', 0):+.2f}% | RS_24H={qe_info.get('rs_24h_pct', 0):+.2f}%\n"
-                f"- 📊 FLUJO & ATR 1H: VolSurge={qe_info.get('vol_surge', 1.0):.2f}x | TakerBuy={qe_info.get('taker_buy_pct', 50):.1f}% | "
-                f"ATR_1H={qe_info.get('atr_pct', 1.0):.2f}% | SL={qe_info.get('sl_pct', -1.8):.2f}% / TP=+{qe_info.get('tp_pct', 3.2):.2f}%\n"
-            )
-        candidates_prompt_text += f"- Score: {score}/100 | MTF Score: {mtf.get('multi_tf_score', score)}/100 | FII (Inyección Suelo): {fii}/100\n"
-        candidates_prompt_text += f"- 🏔️ ESTRUCTURA DE SUELO 15M: {floor_lbl} | Cascada Roja 15M={is_15m_casc}\n"
-        candidates_prompt_text += f"- 💎 PATRÓN DINÁMICO: {double_btm_lbl}\n"
-        candidates_prompt_text += f"- 🎯 GATILLO SNIPER 1M/5M: {sniper_lbl}\n"
-
-        # ── 🔬 RADIOGRAFÍA CONDUCTUAL HOLOGRÁFICA 360° DEL ACTIVO ──────────────
-        xray = mtf.get("behavioral_xray", {})
-        xray_behav = xray.get("behavior_type", "ROTACIÓN_ESTRUCTURAL")
-        xray_advice = xray.get("timing_advice", "")
-        xray_alpha = xray.get("alpha_vs_btc_15m_pct", 0.0)
-        xray_wick = xray.get("lower_wick_absorption_1m_pct", 0.0)
-        xray_chan = xray.get("fractal_channel_pct", {})
-        spring_info = mtf.get("spring_coiling", {})
-        wave2_info = mtf.get("wave2_retest", {})
-
-        candidates_prompt_text += f"- 🔬 RADIOGRAFÍA 360° ADN: {xray_behav} | {xray_advice}\n"
-        if spring_info.get("is_spring_compressed") or wave2_info.get("is_wave2_retest"):
-            candidates_prompt_text += f"- 🧬 PATRÓN FRACTAL DCR: {spring_info.get('label', 'Normal')} | {wave2_info.get('label', 'Estándar')}\n"
-        candidates_prompt_text += f"- 📊 CANAL FRACTAL (% Suelo a Cima): 1M={xray_chan.get('1m', c1m)}% | 5M={xray_chan.get('5m', c5m)}% | 15M={xray_chan.get('15m', c15m)}% | 1H={xray_chan.get('1h', c1h)}% | 4H={xray_chan.get('4h', c4h)}% | 1D={xray_chan.get('1d', c1d)}%\n"
-        candidates_prompt_text += f"- ⚡ ALPHA & ABSORCIÓN: Alpha vs BTC={xray_alpha:+.2f}% | Mecha Absorción 1M={xray_wick:.1f}%\n"
-        candidates_prompt_text += f"- 🔮 Radar Predictivo Multi-Horizonte: {pred_label} | Prob. Pump={pump_prob}% | Riesgo Dump={dump_risk}%\n"
-        candidates_prompt_text += f"- 🚀 Catalizadores Activos: [{catalysts_str}] | Advertencias: [{warnings_str}]\n"
-        candidates_prompt_text += f"- 🧬 Elasticidad Histórica: {dna_str}\n"
-        candidates_prompt_text += f"- 🏔️ MATRIZ FRACTAL DE SUELO 8D (% Canal desde el piso): 1D={c1d}% | 4H={c4h}% | 1H={c1h}% | 30M={c30m}% | 15M={c15m}% | 5M={c5m}% | 2M={c2m}% | 1M={c1m}%\n"
-        candidates_prompt_text += f"- 🎯 Distancia a Máximo 24H: +{dist_to_24h_high:.2f}% | Alerta Techo 30M/24H={is_at_daily_ceiling}\n"
-        candidates_prompt_text += f"- 🎯 Gatillo 1M Sniper: Distancia EMA9={dist_1m_ema9:+.2f}% | Retesteo Base={is_sniper_pb} | Anti-FOMO={not is_fomo}\n"
-        obv_trend_sym = mtf.get("obv_trend", "NEUTRAL")
+        ob = orderbook_analyzer.fetch_orderbook_depth(sym, is_futures=is_short_cand)
+        cvd_str = ob.get("cvd_status", "⚪ CVD Neutral")
         bid_vol_depth = ob.get("bid_vol_usdt", 0.0)
-        candidates_prompt_text += f"- 🌊 Flujo CVD, OBV & Libro: OBV={obv_trend_sym} | Bids={ob.get('bid_dominance_pct', 50.0)}% (Muro Bids=${bid_vol_depth:,.0f} USDT) | {cvd_str}\n"
-        candidates_prompt_text += (
-            f"- RSI 8 Capas: 1M={mtf.get('rsi_1m', ind.get('rsi_1m', '?'))} | 2M={mtf.get('rsi_2m', ind.get('rsi_2m', '?'))} | "
-            f"5M={mtf.get('rsi_5m', ind.get('rsi_5m', '?'))} | 15M={ind.get('rsi_15m', '?')} | 30M={mtf.get('rsi_30m', '?')} | 1H={mtf.get('rsi_1h', ind.get('rsi_1h', '?'))} | "
-            f"4H={mtf.get('rsi_4h', ind.get('rsi_4h', '?'))} | 1D={mtf.get('rsi_1d', '?')}\n"
-        )
-        candidates_prompt_text += f"- VolSurge: 10S={mtf.get('vol_surge_10s', 1.0):.1f}x | 30S={mtf.get('vol_surge_30s', 1.0):.1f}x | 1M={mtf.get('vol_surge_1m', 1.0):.1f}x | 15M={ind.get('volume_surge', 1.0):.1f}x | Cima={is_overext}\n"
-        # ── ADN v2 NEW LINES ────────────────────────────────────────────────────
-        time_veto_str = " ⛔VETO_TEMPORAL" if time_veto else (" ⚠️BLACKOUT" if time_blackout else (" ⭐HORA_PICO" if time_peak else ""))
-        candidates_prompt_text += f"- ⏰ ADN TEMPORAL: Sesion={time_sess} | Multiplicador={time_mult:.2f}x{time_veto_str} | {time_expl}\n"
-        btc_avoid_str = " ⛔EVITAR_ALTCOINS" if btc_avoid else ""
-        candidates_prompt_text += f"- 🟠 BTC GUARD: BTC 1H={btc_1h_chg:+.2f}% ({btc_status}) | Impacto Altcoins={btc_impact}{btc_avoid_str}\n"
-        fund_risk_str = " ⛔DUMP_RISK_FUNDING" if fund_dump_risk else (" 🔥SHORT_SQUEEZE" if fund_squeeze else "")
-        candidates_prompt_text += f"- 💰 FUNDING PERPS: {fund_signal} ({fund_rate:+.4f}%){fund_risk_str}\n"
-        # 🧬 PERFIL EMPÍRICO APRENDIDO (Desde quant_database SQLite)
+        ask_vol_depth = ob.get("ask_vol_usdt", 0.0)
+        spread_now = ob.get("spread_pct", 0.0)
+
         try:
-            import quant_database
-            dna_prof = quant_database.get_crypto_dna_profile(sym)
-            if dna_prof and dna_prof.get("historical_trades", 0) > 0:
-                candidates_prompt_text += (
-                    f"- 🧬 ADN APRENDIDO: Rating={dna_prof.get('dna_tier')} | "
-                    f"WR={dna_prof.get('win_rate_pct')}% ({dna_prof.get('wins')}W/{dna_prof.get('losses')}L) | "
-                    f"Cima Típica=+{dna_prof.get('avg_peak_gain_pct'):.2f}% | "
-                    f"Meta Sugerida=+{dna_prof.get('recommended_target_pct'):.2f}%\n"
-                )
-            else:
-                candidates_prompt_text += f"- 🧬 ADN APRENDIDO: Sector={token_sector} | Perfil Limpio A+ (Meta Sugerida=+0.85%)\n"
+            dna_sql = quant_database.get_crypto_dna_profile(sym) or {}
+            sql_wr = dna_sql.get("win_rate_pct", 50.0)
+            sql_tier = dna_sql.get("dna_tier", "🔵 NEUTRAL")
+            sql_tot = dna_sql.get("historical_trades", dna_sql.get("total_trades", 0))
+            sql_dna_str = f"Tier={sql_tier} | WR={sql_wr:.1f}% ({sql_tot} ops)"
         except Exception:
-            pass
-        candidates_prompt_text += "------------------------------------\n"
+            sql_dna_str = "Sin historial previo"
 
-    print(f"✅ [Comité Institucional 7 Agentes] Consultando al Súper-Cerebro Gemini AI (Gemini 3.1 Flash Lite - Pool 1-20 Claves) para el TOP {len(candidates_data_list)} simultáneo...", flush=True)
+        candidates_prompt_text += f"\nCANDIDATO: {sym} (Sector: {sec} | Acción QuantEdge: {action})\n"
+        if qe_info:
+            candidates_prompt_text += (
+                f"- MOTOR QUANT DUAL 1H+4H: Setup={qe_info.get('setup')} | Side={qe_info.get('side')} | "
+                f"RégimenBTC={qe_info.get('macro_regime')} | Score={score}/100 | "
+                f"RS_8H={qe_info.get('rs_8h_pct', 0):+.2f}% | RS_24H={qe_info.get('rs_24h_pct', 0):+.2f}%\n"
+                f"- FLUJO 1H VALIDADO: VolSurge={qe_info.get('vol_surge', 1.0):.2f}x | TakerBuy={qe_info.get('taker_buy_pct', 50):.1f}% | "
+                f"ATR_1H={qe_info.get('atr_pct', 1.0):.2f}% | SL={qe_info.get('sl_pct', -1.8):.2f}% | TP=+{qe_info.get('tp_pct', 3.2):.2f}%\n"
+            )
+        else:
+            candidates_prompt_text += f"- Score Técnico={score}/100\n"
+        candidates_prompt_text += (
+            f"- LIBRO EN VIVO ({'FUTUROS' if is_short_cand else 'SPOT'}): Spread={spread_now:.3f}% | "
+            f"Bids=${bid_vol_depth:,.0f} ({ob.get('bid_dominance_pct', 50.0)}%) | Asks=${ask_vol_depth:,.0f} | {cvd_str}\n"
+            f"- ADN: {sql_dna_str}\n"
+            f"- Noticias Token: {json.dumps(specific_n[:2], ensure_ascii=False)}\n"
+        )
 
-    try:
-        from data_fetcher import fetch_wall_street_macro_context
-        ws_data = fetch_wall_street_macro_context()
-        wall_street_str = f"{ws_data.get('macro_regime')} (S&P 500 {ws_data.get('sp_change_pct'):+.2f}%)"
-    except Exception:
-        wall_street_str = "⚪ Wall Street Neutral"
+    print(
+        f"✅ [Comité Cuántico QuantEdge] Consultando Gemini AI (4 Hydrogen -> 3.5/2.5 Flash-Lite, {len(keys_pool)} claves) "
+        f"para TOP {len(candidates_data_list)}...",
+        flush=True,
+    )
 
     prompt_text = f"""
-    Eres el COMITÉ INSTITUCIONAL CUÁNTICO 7 AGENTES — ARQUITECTURA DUAL-REGIME VALIDADA (RS LEADER & BEAR SHORT).
-    Tu misión es validar candidatos pre-filtrados por nuestro motor cuantitativo multi-régimen (1H + 4H + Flujo Taker + OBV),
-    vetando únicamente manipulaciones evidentes, iliquidez extrema o shocks externos graves.
-    REGLA DE ORO: El edge estadístico validado en velas reales de 1 minuto proviene de:
-      - BULL / RECOVERY (RS_BREAK / EARLY_RECOVERY / DECOUPLED_LEADER / BULL_PULLBACK): Líderes con Fuerza Relativa (RS_8H >= +1.4%, RS_24H >= +1.5% o RS_24H >= +4.0% con RS_8H >= +1.5% desacoplado, o retesteo sano sobre EMA21 1H en BULL_PULLBACK con RSI 40-58), OBV 1H acumulando y TakerBuy 1H >= 54%. Acción: BUY_LONG.
-      - BEAR CRASH (BEAR_SHORT): Rezago débil (RS_8H <= -1.0%), ruptura bajista de mínimo 8h bajo BTC 4H bajista, OBV 1H distribuyendo y TakerSell dominante (TakerBuy <= 47%). Acción: SELL_SHORT.
+    Eres el Comité Cuántico Institucional QuantEdge (1H+4H Dual-Regime).
+    Los finalistas YA superaron la estrategia cuantitativa validada (125D WR 73.2% PF 2.41, OOS WR 82.9% PF 3.98).
 
-    ═══════════════════════════════════════════════════════════
-    🔴 VETOS DE HIERRO — SOLO SI OCURRE UNO DE ESTOS:
-    ═══════════════════════════════════════════════════════════
-    V1. Contradicción estructural en vela 1H cerrada (NOTA: fluctuaciones de Order Flow 1M NO vetan un setup QuantEdge cuyo TakerBuy 1H y OBV 1H ya están confirmados).
-    V2. Spread o iliquidez severa: Muro Bids < $8,000 USDT o Bids < 25% (para LONG).
-    V3. Riesgo de Dump / Manipulación de noticia hack/delisting grave >= 70%.
-    V4. Vela blow-off vertical parabolica sin volumen ni soporte estructural.
-    V5. Blacklist Dinámica activa con historial tóxico comprobado.
+    TU MISIÓN EXACTA:
+    1. SI HAY VARIOS FINALISTAS: elige el líder más limpio (mejor liquidez, menor spread, mejor flujo CVD alineado con su dirección).
+    2. VETA (`"approved": false, "action": "HOLD", "confidence": 85-98`) ÚNICAMENTE SI EXISTE CISNE NEGRO REAL:
+       - Hack, exploit, suspensión o delisting confirmado en las noticias del token, O
+       - Libro peligroso: Spread > 0.30%, o Bids < $8,000 USD (en LONG) / Asks < $8,000 USD (en SHORT).
+    3. PROHIBIDO VETAR un setup QuantEdge por micro-ruido 1M/15M o RSI puntual; si no hay cisne negro, APRUEBA con la dirección exacta del candidato.
 
-    ═══════════════════════════════════════════════════════════
-    ✅ REQUISITOS PARA APROBAR:
-    ═══════════════════════════════════════════════════════════
-    R1. Respetar la dirección cuantitativa pre-calculada: BUY_LONG en RS_BREAK/EARLY_RECOVERY/DECOUPLED_LEADER/BULL_PULLBACK o SELL_SHORT en BEAR_SHORT.
-    R2. Flujo taker y OBV de vela 1H alineados con la dirección del candidato (ignorar ruido de 1 minuto).
-    R3. Perfil limpio o con respaldo cuantitativo (Score >= 80).
-    R4. Confianza mínima para aprobar: 75%. Si hay veto sólido -> HOLD.
-
-    {exec_learning_summary}
-
-    CONTEXTO DE MERCADO ACTUAL:
+    CONTEXTO MACRO:
     - {macro_context}
-    - Wall Street: {wall_street_str} | Sector: {sector_summary['top_sector']}
     - Fear & Greed: {fear_greed.get('score')} ({fear_greed.get('sentiment')})
-    - Noticias: {json.dumps(news_data.get('headlines', [])[:2])}
+    - Titulares: {json.dumps(news_data.get('headlines', [])[:2], ensure_ascii=False)}
 
-    CANDIDATOS FINALISTAS:
+    FINALISTAS:
     {candidates_prompt_text}
 
-    RESPONDE ÚNICAMENTE EN JSON EXACTO:
+    RESPONDE ÚNICAMENTE JSON VÁLIDO:
     {{
         "selected_symbol": "SIMBOLO" o "NONE",
         "action": "BUY_LONG" o "SELL_SHORT" o "HOLD",
         "confidence": 0-100,
         "approved": true o false,
         "committee_deliberation": {{
-            "agent_1_macro": "Dictamen macro 1H/4H y régimen BTC con veredicto APRUEBA/VETA...",
-            "agent_2_tech": "Dictamen Fuerza Relativa RS y ruptura estructural con veredicto APRUEBA/VETA...",
-            "agent_3_orderbook": "Dictamen flujo Taker + OBV + profundidad con veredicto APRUEBA/VETA...",
-            "agent_4_sector": "Dictamen sectorial y timing con veredicto APRUEBA/VETA...",
-            "agent_5_memory": "Dictamen ADN histórico y cooldowns con veredicto APRUEBA/VETA...",
-            "agent_6_risk": "Dictamen riesgo ATR/SL y liquidez con veredicto APRUEBA/VETA...",
-            "agent_7_ceo_anti_loss": "Veredicto final del CEO: BUY_LONG, SELL_SHORT o HOLD con razón específica..."
+            "agent_1_macro": "Régimen BTC y macro 1H/4H...",
+            "agent_2_tech": "Validación fuerza relativa RS y ruptura QuantEdge...",
+            "agent_3_orderbook": "Profundidad real Spot/Futures, spread y CVD...",
+            "agent_7_ceo_anti_loss": "Veredicto final: BUY_LONG, SELL_SHORT o HOLD sin contradecir QuantEdge."
         }},
-        "reasoning": "Resumen técnico cuantitativo de la decisión..."
+        "reasoning": "Resumen conciso de la decisión."
     }}
     """
 
-    payload = {
-        "contents": [{"parts": [{"text": prompt_text}]}],
-        "generationConfig": {
-            "temperature": 0.10,          # Baja temperatura = decisiones consistentes
-            "maxOutputTokens": 2500,       # Cap óptimo para deliberación completa
-            "responseMimeType": "application/json"
-        }
+    base_gen_config = {
+        "temperature": 0.10,
+        "maxOutputTokens": 1000,
+        "responseMimeType": "application/json",
     }
-    
-    # 🏎️ SUPER-CEREBRO GEMINI FLASH LITE (Gemini 3.1 Flash Lite Exclusivo)
-    models_to_try = [
-        "gemini-3.1-flash-lite",
-        "gemini-3.1-flash-lite-preview"
-    ]
 
     def _try_one_key(args):
-        """Try one Gemini API key for candidate committee review."""
-        model_name, key = args
-        res = _post_gemini_json_for_key(
-            model_name, key, keys_pool, payload,
+        """Try one Gemini API key against one model payload."""
+        model_name, key, model_payload = args
+        return _post_gemini_json_for_key(
+            model_name, key, keys_pool, model_payload,
             required_fields=("selected_symbol",), timeout=12,
         )
-        if res is None:
-            return None
-        status, parsed, key_label, used_model = res
-        if status == "INVALID_KEY":
-            return ("INVALID_KEY", None, used_model)
-        return (parsed, key_label, used_model)
 
-    # 🚀 MODO SECUENCIAL INTELIGENTE CON FAILOVER ULTRA-RÁPIDO (MAX 5 intentos válidos/ciclo)
     MAX_KEY_ATTEMPTS = 5
-    for model_name in models_to_try:
+    for model_name, extra_cfg in QUANT_GEMINI_MODELS:
         keys_available = get_gemini_api_keys(allow_fallback=False)
         if not keys_available:
             break
+        gen_cfg = dict(base_gen_config)
+        if extra_cfg:
+            gen_cfg.update(extra_cfg)
+        model_payload = {
+            "contents": [{"parts": [{"text": prompt_text}]}],
+            "generationConfig": gen_cfg,
+        }
         rr_idx = _get_key_index()
         keys_rotated = [keys_available[(i + rr_idx) % len(keys_available)] for i in range(len(keys_available))]
         attempts_this_model = 0
+        overload_hits = 0
         for key in keys_rotated:
             if attempts_this_model >= MAX_KEY_ATTEMPTS:
-                print(f"⏸️ [PROTECCIÓN RPM] {MAX_KEY_ATTEMPTS} intentos fallidos seguidos. Preservando claves restantes para el próximo ciclo.", flush=True)
+                print(f"⏸️ [PROTECCIÓN RPM] {MAX_KEY_ATTEMPTS} intentos fallidos en {model_name}. Saltando al siguiente modelo.", flush=True)
                 break
-            res = _try_one_key((model_name, key))
+            res = _try_one_key((model_name, key, model_payload))
             if res is not None:
-                parsed, key_label, used_model = res
-                if parsed == "INVALID_KEY":
+                status_flag, parsed, key_label, used_model = res
+                if status_flag == "INVALID_KEY":
                     continue
-                _advance_key_index(key_label)
-                verdict_cache.clear()
-                verdict_cache[cand_sig] = {"ts": time.time(), "verdict": parsed}
-                print(f"✅ [{used_model}] Respuesta recibida de {key_label} (ágil).", flush=True)
-                return parsed
+                if status_flag == "MODEL_OVERLOAD":
+                    overload_hits += 1
+                    if overload_hits >= 2:
+                        print(f"⚠️ [{model_name}] saturado temporalmente (HTTP 503) — preservando llaves y cambiando de modelo...", flush=True)
+                        break
+                    continue
+                if status_flag == "OK":
+                    _advance_key_index(key_label)
+                    verdict_cache.clear()
+                    verdict_cache[cand_sig] = {"ts": time.time(), "verdict": parsed}
+                    print(f"✅ [{used_model}] Respuesta recibida de {key_label} (ágil).", flush=True)
+                    return parsed
             attempts_this_model += 1
             if attempts_this_model < MAX_KEY_ATTEMPTS:
                 time.sleep(0.3)

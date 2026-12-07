@@ -60,10 +60,8 @@ def sleep_with_micro_heartbeat(sleep_secs: int):
         except Exception:
             pass
 
-        # 🟢 MEJORA 1 — BTC RECOVERY DETECTOR (cada 30 segundos cuando NO hay posición activa)
-        # Si BTC RSI cruza 42 al alza durante el sleep de 2 min, romper y escanear YA.
-        # Los primeros setups del rebote de BTC son los más rentables — no esperar 2 minutos.
-        if tick_count % 30 == 0:
+        # Detección de cambio de régimen BTC cada 60s cuando NO hay posición activa
+        if tick_count % 60 == 0:
             try:
                 _btc_kl = api_connector.get_klines("BTCUSDT", "1h", 25)
                 if _btc_kl and len(_btc_kl) >= 15:
@@ -73,12 +71,10 @@ def sleep_with_micro_heartbeat(sleep_secs: int):
                     _btc_px_now = _btc_cls[-1]
                     _prev_btc_rsi = getattr(sleep_with_micro_heartbeat, "_last_btc_rsi", None)
                     sleep_with_micro_heartbeat._last_btc_rsi = _btc_rsi_now
-                    if _prev_btc_rsi is not None and _btc_rsi_now >= 42.0 and _prev_btc_rsi < 42.0:
-                        print(f"\n🟢 [BTC RECOVERY DETECTOR] ¡BTC RSI cruzó 42 al ALZA! ({_prev_btc_rsi:.1f} → {_btc_rsi_now:.1f}) @ ${_btc_px_now:,.0f}", flush=True)
-                        print("⚡ Rompiendo sleep anticipadamente — capturando PRIMEROS SETUPS del rebote...\n", flush=True)
+                    if _prev_btc_rsi is not None and _btc_rsi_now >= 45.0 and _prev_btc_rsi < 45.0:
+                        print(f"\n🟢 [BTC RECOVERY DETECTOR] BTC RSI1H cruzó 45 al alza ({_prev_btc_rsi:.1f} -> {_btc_rsi_now:.1f}) @ ${_btc_px_now:,.0f}", flush=True)
                         break
-                    elif tick_count % 60 == 0:
-                        print(f"📊 [BTC MONITOR 60s] RSI1H={_btc_rsi_now:.1f} | ${_btc_px_now:,.0f} | {'🟡 Bajista (esperando RSI>42)' if _btc_rsi_now < 42 else '🟢 Modo Normal activo'}", flush=True)
+                    print(f"📊 [BTC MONITOR 60s] RSI1H={_btc_rsi_now:.1f} | ${_btc_px_now:,.0f}", flush=True)
             except Exception:
                 pass
 
@@ -218,7 +214,7 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
             time.sleep(1.0)
 
 def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = False):
-    # Sincronización a git periódica cada 5 ciclos (10 minutos), en ciclo 1/final o force=True
+    # Sincronización inteligente: en reposo solo cuando hay cambios reales (cada 15m/trade) o inicio/cierre de sesión
     if not force and cycle_num % 5 != 0 and cycle_num != total_cycles and cycle_num != 1:
         return
 
@@ -235,20 +231,12 @@ def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = Fal
         if gh_token and gh_repo:
             subprocess.run(["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_token}@github.com/{gh_repo}.git"], check=False, timeout=5, env=_env)
 
-        # Maintain SQLite vault, compile DNA profiles and export intelligence matrix
-        try:
-            import quant_database
-            quant_database.maintain_and_scale_database()
-            quant_database.export_intelligence_matrix()
-        except Exception:
-            pass
-
-        # Add JSON runtime state files cleanly; stage SQLite only when trades/size changed meaningfully
         add_files = [
             "real_money_account.json", "top_100_pairs.json", "dynamic_thresholds.json",
             "proxy_state.json", "gemini_key_state.json", "trade_memory.json",
             "matrix_100_simulations.json", "intelligence_matrix.json", "latest_ai_verdict.json",
         ]
+        db_changed = False
         try:
             import sqlite3 as _sq
             if os.path.exists("quant_intelligence.db"):
@@ -259,7 +247,11 @@ def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = Fal
                 _db_sz = os.path.getsize("quant_intelligence.db")
                 _prev_sig = getattr(run_git_push_sync, "_last_db_sig", None)
                 _shrank = bool(_prev_sig and (_prev_sig[2] - _db_sz) > 1048576)
-                if _prev_sig is None or _rc != _prev_sig[0] or _shrank or force or cycle_num == total_cycles or abs(_sc - _prev_sig[1]) >= 25:
+                db_changed = bool(_prev_sig is None or _rc != _prev_sig[0] or _shrank or abs(_sc - _prev_sig[1]) >= 1 or _db_sz > 1048576)
+                if db_changed or force or cycle_num == total_cycles:
+                    import quant_database
+                    quant_database.maintain_and_scale_database()
+                    quant_database.export_intelligence_matrix()
                     add_files.append("quant_intelligence.db")
                     run_git_push_sync._last_db_sig = (_rc, _sc, _db_sz)
         except Exception:
@@ -268,9 +260,10 @@ def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = Fal
 
         subprocess.run(["git", "add"] + add_files, check=False, timeout=5, env=_env)
         status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, timeout=5, env=_env)
-        if status.stdout.strip():
-            msg = f"chore: live sync [Cycle {cycle_num}/{total_cycles}] [{now_utc}]"
-            subprocess.run(["git", "commit", "-m", msg], check=False, timeout=5, env=_env)
+        if not status.stdout.strip():
+            return
+        msg = f"chore: live sync [Cycle {cycle_num}/{total_cycles}] [{now_utc}]"
+        subprocess.run(["git", "commit", "-m", msg], check=False, timeout=5, env=_env)
             
         # Smooth merge preferring origin updates
         subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], capture_output=True, text=True, timeout=20, env=_env)

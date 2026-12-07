@@ -4,12 +4,21 @@ Calculates Bid/Ask volume ratios across top orderbook depth levels to detect wha
 incorporates Anti-Spoofing Concentration analysis, and Live CVD (Cumulative Volume Delta) flow.
 """
 
-import os
-import json
 import requests
 
 session = requests.Session()
 session.headers.update({'User-Agent': 'Mozilla/5.0'})
+
+_FUTURES_1000_ALIASES = {"SHIBUSDT", "PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "BOMEUSDT", "XECUSDT"}
+
+
+def _resolve_orderbook_symbol(symbol: str, is_futures: bool = False) -> str:
+    """Resolve Spot meme tickers to Binance Futures 1000* perpetual contracts when is_futures=True."""
+    clean = str(symbol or "").upper().strip()
+    if is_futures and clean in _FUTURES_1000_ALIASES:
+        return f"1000{clean}"
+    return clean
+
 
 def _public_endpoints(path: str, query: str, is_futures: bool = False):
     """Build mirror URLs placing Futures fapi first when is_futures=True, Spot vision first otherwise."""
@@ -19,7 +28,6 @@ def _public_endpoints(path: str, query: str, is_futures: bool = False):
             f"https://fapi1.binance.com/fapi/v1/{path}?{query}",
             f"https://fapi2.binance.com/fapi/v1/{path}?{query}",
             f"https://fapi3.binance.com/fapi/v1/{path}?{query}",
-            f"https://data-api.binance.vision/api/v3/{path}?{query}",
         ]
     return [
         f"https://data-api.binance.vision/api/v3/{path}?{query}",
@@ -33,9 +41,10 @@ def _public_endpoints(path: str, query: str, is_futures: bool = False):
 def fetch_live_cvd_flow(symbol, limit=60, proxies=None, is_futures: bool = False):
     """
     Fetches real-time aggressive market trades (Taker Volume) via Binance aggTrades.
-    Supports both Futures (fapi) when is_futures=True and Spot data-api mirrors otherwise.
+    Supports both Futures (fapi, including 1000* aliases) when is_futures=True and Spot otherwise.
     """
-    mirrors = _public_endpoints("aggTrades", f"symbol={symbol}&limit={limit}", is_futures=is_futures)
+    api_sym = _resolve_orderbook_symbol(symbol, is_futures=is_futures)
+    mirrors = _public_endpoints("aggTrades", f"symbol={api_sym}&limit={limit}", is_futures=is_futures)
 
     for url in mirrors:
         try:
@@ -114,7 +123,8 @@ def fetch_orderbook_depth(symbol, limit=20, proxies=None, is_futures: bool = Fal
     Fetches live orderbook depth (Spot or Futures) and fails CLOSED (spread_pct=99.0)
     whenever the depth endpoint cannot return valid bids/asks.
     """
-    mirrors = _public_endpoints("depth", f"symbol={symbol}&limit={limit}", is_futures=is_futures)
+    api_sym = _resolve_orderbook_symbol(symbol, is_futures=is_futures)
+    mirrors = _public_endpoints("depth", f"symbol={api_sym}&limit={limit}", is_futures=is_futures)
 
     data = {}
     for url in mirrors:
