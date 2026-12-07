@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-07 15:00:09",
+  "timestamp": "2026-12-07 15:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -243,6 +243,21 @@
       "fii_score": 40,
       "vol_surge_1m": 1.99,
       "vol_surge": 1.99,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "LINKUSDT",
+      "score": 60,
+      "price": 7.437,
+      "rsi_1m": 40.6,
+      "rsi_2m": 40.6,
+      "rsi_5m": 40.6,
+      "rsi_15m": 40.6,
+      "rsi_1h": 40.6,
+      "fii_score": 40,
+      "vol_surge_1m": 1.36,
+      "vol_surge": 1.36,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
