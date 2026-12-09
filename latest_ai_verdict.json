@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-09 18:00:08",
+  "timestamp": "2026-12-09 18:16:00",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -18,6 +18,21 @@
       "fii_score": 65,
       "vol_surge_1m": 2.11,
       "vol_surge": 2.11,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "TRXUSDT",
+      "score": 85,
+      "price": 0.2713,
+      "rsi_1m": 64.6,
+      "rsi_2m": 64.6,
+      "rsi_5m": 64.6,
+      "rsi_15m": 64.6,
+      "rsi_1h": 64.6,
+      "fii_score": 65,
+      "vol_surge_1m": 1.81,
+      "vol_surge": 1.81,
       "trade_quality": "B_TREND",
       "macro_trend": "BEARISH"
     },
