@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-09 14:00:09",
+  "timestamp": "2026-12-09 14:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -18,6 +18,21 @@
       "fii_score": 65,
       "vol_surge_1m": 1.43,
       "vol_surge": 1.43,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "XRPUSDT",
+      "score": 85,
+      "price": 0.8065,
+      "rsi_1m": 60.2,
+      "rsi_2m": 60.2,
+      "rsi_5m": 60.2,
+      "rsi_15m": 60.2,
+      "rsi_1h": 60.2,
+      "fii_score": 65,
+      "vol_surge_1m": 2.17,
+      "vol_surge": 2.17,
       "trade_quality": "B_TREND",
       "macro_trend": "BEARISH"
     },
