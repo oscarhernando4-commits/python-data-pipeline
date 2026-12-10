@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-10 19:00:08",
+  "timestamp": "2026-12-10 19:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -260,6 +260,21 @@
       "vol_surge": 1.22,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "XLMUSDT",
+      "score": 60,
+      "price": 0.1189,
+      "rsi_1m": 38.6,
+      "rsi_2m": 38.6,
+      "rsi_5m": 38.6,
+      "rsi_15m": 38.6,
+      "rsi_1h": 38.6,
+      "fii_score": 40,
+      "vol_surge_1m": 0.61,
+      "vol_surge": 0.61,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BULLISH"
     },
     {
       "symbol": "WLFIUSDT",
