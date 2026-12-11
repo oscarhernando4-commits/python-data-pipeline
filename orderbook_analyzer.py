@@ -38,47 +38,112 @@ def _public_endpoints(path: str, query: str, is_futures: bool = False):
     ]
 
 
-def fetch_live_cvd_flow(symbol, limit=60, proxies=None, is_futures: bool = False):
+def _fetch_binance_market_json(path: str, symbol: str, query_suffix: str, proxies=None, is_futures: bool = False, validator=None):
     """
-    Fetches real-time aggressive market trades (Taker Volume) via Binance aggTrades.
-    Supports both Futures (fapi, including 1000* aliases) when is_futures=True and Spot otherwise.
+    Fetch public Binance Futures/Spot JSON (depth or aggTrades) with resilient geo-block recovery:
+    1) Direct mirrors (short-circuits remaining fapi* mirrors on HTTP 451 US geo-block)
+    2) Cloud Fixie proxy for real Futures fapi endpoint when is_futures=True and proxies is None
+    3) Geo-free Spot data-api.binance.vision fallback (stripping 1000* perp prefix) if fapi+Fixie fail
+    Returns (parsed_json, working_proxies_used).
     """
     api_sym = _resolve_orderbook_symbol(symbol, is_futures=is_futures)
-    mirrors = _public_endpoints("aggTrades", f"symbol={api_sym}&limit={limit}", is_futures=is_futures)
+    spot_sym = _resolve_orderbook_symbol(symbol, is_futures=False)
+    mirrors = _public_endpoints(path, f"symbol={api_sym}&{query_suffix}", is_futures=is_futures)
+
+    def _is_ok(parsed):
+        return validator(parsed) if callable(validator) else bool(parsed)
 
     for url in mirrors:
         try:
             res = session.get(url, proxies=proxies, timeout=3)
             if res.status_code == 200:
-                trades = res.json()
-                if isinstance(trades, list) and len(trades) > 0:
-                    buy_vols = [float(t['p']) * float(t['q']) for t in trades if not t.get('m', False)]
-                    sell_vols = [float(t['p']) * float(t['q']) for t in trades if t.get('m', False)]
-
-                    buy_vol_usdt = sum(buy_vols)
-                    sell_vol_usdt = sum(sell_vols)
-                    total_vol = buy_vol_usdt + sell_vol_usdt
-
-                    buy_ratio = round((buy_vol_usdt / total_vol) * 100.0, 1) if total_vol > 0 else 50.0
-                    delta_usdt = round(buy_vol_usdt - sell_vol_usdt, 2)
-                    is_bullish_cvd = buy_ratio >= 55.0
-
-                    cvd_status = (
-                        f"🟢 Inyección Taker Compradora ({buy_ratio:.1f}% Compras | Delta +${delta_usdt:,.0f})"
-                        if buy_ratio >= 58.0 else (
-                            f"🔴 Presión Taker Vendedora ({100.0 - buy_ratio:.1f}% Ventas | Delta -${abs(delta_usdt):,.0f})"
-                            if buy_ratio <= 42.0 else f"⚪ Flujo Taker Equilibrado ({buy_ratio:.1f}%)"
-                        )
-                    )
-
-                    return {
-                        "cvd_buy_ratio": buy_ratio,
-                        "cvd_delta_usdt": delta_usdt,
-                        "is_bullish_cvd": is_bullish_cvd,
-                        "cvd_status": cvd_status
-                    }
+                parsed = res.json()
+                if _is_ok(parsed):
+                    return parsed, proxies
+            elif is_futures and res.status_code == 451:
+                # All fapi*.binance.com share runner IP geo-restriction; skip redundant mirror timeouts
+                break
         except Exception:
             continue
+
+    # Level 2: In cloud mode, query real Futures fapi endpoint through Fixie proxy (non-US IP)
+    if is_futures and proxies is None:
+        try:
+            import api_connector
+            if api_connector.get_execution_mode() != "local":
+                fapi_url = f"https://fapi.binance.com/fapi/v1/{path}?symbol={api_sym}&{query_suffix}"
+                for _ in range(2):
+                    idx, px = api_connector.get_proxy_with_index()
+                    try:
+                        res = session.get(fapi_url, proxies=px, headers={"Connection": "close"}, timeout=4)
+                        if res.status_code in (402, 407):
+                            api_connector.mark_fixie_exhausted(idx)
+                            continue
+                        if res.status_code == 200:
+                            parsed = res.json()
+                            if _is_ok(parsed):
+                                return parsed, px
+                        if res.status_code == 451:
+                            break
+                    except Exception:
+                        break
+        except Exception:
+            pass
+
+    # Level 3: Geo-free Spot fallback with clean Spot symbol (resolves 1000PEPEUSDT -> PEPEUSDT)
+    if is_futures:
+        vision_url = f"https://data-api.binance.vision/api/v3/{path}?symbol={spot_sym}&{query_suffix}"
+        try:
+            res = session.get(vision_url, proxies=proxies, timeout=3)
+            if res.status_code == 200:
+                parsed = res.json()
+                if _is_ok(parsed):
+                    return parsed, proxies
+        except Exception:
+            pass
+
+    return None, proxies
+
+
+def fetch_live_cvd_flow(symbol, limit=60, proxies=None, is_futures: bool = False):
+    """
+    Fetches real-time aggressive market trades (Taker Volume) via Binance aggTrades.
+    Supports both Futures (fapi, including 1000* aliases + Fixie cloud/vision fallback) when is_futures=True and Spot otherwise.
+    """
+    trades, _ = _fetch_binance_market_json(
+        "aggTrades",
+        symbol,
+        f"limit={limit}",
+        proxies=proxies,
+        is_futures=is_futures,
+        validator=lambda d: isinstance(d, list) and len(d) > 0,
+    )
+    if trades:
+        buy_vols = [float(t['p']) * float(t['q']) for t in trades if not t.get('m', False)]
+        sell_vols = [float(t['p']) * float(t['q']) for t in trades if t.get('m', False)]
+
+        buy_vol_usdt = sum(buy_vols)
+        sell_vol_usdt = sum(sell_vols)
+        total_vol = buy_vol_usdt + sell_vol_usdt
+
+        buy_ratio = round((buy_vol_usdt / total_vol) * 100.0, 1) if total_vol > 0 else 50.0
+        delta_usdt = round(buy_vol_usdt - sell_vol_usdt, 2)
+        is_bullish_cvd = buy_ratio >= 55.0
+
+        cvd_status = (
+            f"🟢 Inyección Taker Compradora ({buy_ratio:.1f}% Compras | Delta +${delta_usdt:,.0f})"
+            if buy_ratio >= 58.0 else (
+                f"🔴 Presión Taker Vendedora ({100.0 - buy_ratio:.1f}% Ventas | Delta -${abs(delta_usdt):,.0f})"
+                if buy_ratio <= 42.0 else f"⚪ Flujo Taker Equilibrado ({buy_ratio:.1f}%)"
+            )
+        )
+
+        return {
+            "cvd_buy_ratio": buy_ratio,
+            "cvd_delta_usdt": delta_usdt,
+            "is_bullish_cvd": is_bullish_cvd,
+            "cvd_status": cvd_status
+        }
 
     return {
         "cvd_buy_ratio": 50.0,
@@ -123,27 +188,21 @@ def fetch_orderbook_depth(symbol, limit=20, proxies=None, is_futures: bool = Fal
     Fetches live orderbook depth (Spot or Futures) and fails CLOSED (spread_pct=99.0)
     whenever the depth endpoint cannot return valid bids/asks.
     """
-    api_sym = _resolve_orderbook_symbol(symbol, is_futures=is_futures)
-    mirrors = _public_endpoints("depth", f"symbol={api_sym}&limit={limit}", is_futures=is_futures)
-
-    data = {}
-    for url in mirrors:
-        try:
-            response = session.get(url, proxies=proxies, timeout=3)
-            if response.status_code == 200:
-                parsed = response.json()
-                if parsed.get("bids") and parsed.get("asks"):
-                    data = parsed
-                    break
-        except Exception:
-            continue
+    data, active_proxies = _fetch_binance_market_json(
+        "depth",
+        symbol,
+        f"limit={limit}",
+        proxies=proxies,
+        is_futures=is_futures,
+        validator=lambda d: isinstance(d, dict) and bool(d.get("bids")) and bool(d.get("asks")),
+    )
 
     bids = data.get("bids", []) if isinstance(data, dict) else []
     asks = data.get("asks", []) if isinstance(data, dict) else []
     if not bids or not asks:
         return _fail_closed_depth(symbol, "depth unavailable")
 
-    cvd_data = fetch_live_cvd_flow(symbol, limit=60, proxies=proxies, is_futures=is_futures)
+    cvd_data = fetch_live_cvd_flow(symbol, limit=60, proxies=active_proxies, is_futures=is_futures)
 
     try:
         top_bid = float(bids[0][0])

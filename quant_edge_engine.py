@@ -181,7 +181,7 @@ def detect_macro_regime(btc_1h: Optional[Dict[str, List[float]]], btc_4h: Option
     is_bear = (
         btc_4h["e21"][b4] < btc_4h["e50"][b4]
         and btc_4h["c"][b4] < btc_4h["e50"][b4]
-        and btc_4h["rsi"][b4] <= 47.0
+        and btc_4h["rsi"][b4] <= 48.5
         and c1 < btc_1h["e50"][bi]
         and btc_1h["e21"][bi] < btc_1h["e50"][bi]
     )

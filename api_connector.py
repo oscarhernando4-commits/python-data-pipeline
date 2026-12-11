@@ -2300,11 +2300,13 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 ob_info = orderbook_analyzer.fetch_orderbook_depth(cand_sym, limit=20, is_futures=(cand_side == "SHORT"))
                 spread_now = ob_info.get("spread_pct", 0.0)
                 bid_vol = ob_info.get("bid_vol_usdt", 0.0)
-                if spread_now > 0.35:
-                    print(f"  ⛔ [{cand_sym}] Spread excesivo ({spread_now:.3f}% > 0.35%).")
+                ask_vol = ob_info.get("ask_vol_usdt", 0.0)
+                side_vol = bid_vol if cand_side == "LONG" else min(bid_vol, ask_vol)
+                if not ob_info.get("is_orderbook_ok", False) or spread_now > 0.35:
+                    print(f"  ⛔ [{cand_sym}] Ordenbook inválido/spread excesivo ({spread_now:.3f}% > 0.35%).")
                     continue
-                if bid_vol < 8000.0 and spread_now > 0.15:
-                    print(f"  ⛔ [{cand_sym}] Liquidez delgada (Bids=${bid_vol:,.0f}).")
+                if side_vol < 8000.0 and spread_now > 0.15:
+                    print(f"  ⛔ [{cand_sym}] Liquidez delgada (Bids=${bid_vol:,.0f} / Asks=${ask_vol:,.0f}).")
                     continue
 
                 # Proteger Spot LONG ante caída instantánea 1M de BTC
