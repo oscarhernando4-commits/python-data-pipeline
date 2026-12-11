@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-11 00:00:11",
+  "timestamp": "2026-12-11 00:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -108,6 +108,21 @@
       "fii_score": 65,
       "vol_surge_1m": 2.34,
       "vol_surge": 2.34,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "TRXUSDT",
+      "score": 60,
+      "price": 0.2684,
+      "rsi_1m": 27.8,
+      "rsi_2m": 27.8,
+      "rsi_5m": 27.8,
+      "rsi_15m": 27.8,
+      "rsi_1h": 27.8,
+      "fii_score": 40,
+      "vol_surge_1m": 1.76,
+      "vol_surge": 1.76,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
@@ -468,6 +483,21 @@
       "fii_score": 40,
       "vol_surge_1m": 0.82,
       "vol_surge": 0.82,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "SOLUSDT",
+      "score": 50,
+      "price": 57.99,
+      "rsi_1m": 29.3,
+      "rsi_2m": 29.3,
+      "rsi_5m": 29.3,
+      "rsi_15m": 29.3,
+      "rsi_1h": 29.3,
+      "fii_score": 40,
+      "vol_surge_1m": 0.98,
+      "vol_surge": 0.98,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
