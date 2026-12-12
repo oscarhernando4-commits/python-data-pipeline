@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-12 02:00:44 UTC",
+  "updated_at": "2026-12-12 02:00:55 UTC",
   "elite_tokens": [
     {
       "symbol": "POLUSDT",
@@ -87,14 +87,6 @@
       "wins": 4,
       "win_rate": 100.0,
       "net_pnl": 2.97,
-      "tier": "🔵 B BALANCED"
-    },
-    {
-      "symbol": "DASHUSDT",
-      "total": 4,
-      "wins": 4,
-      "win_rate": 100.0,
-      "net_pnl": 2.37,
       "tier": "🔵 B BALANCED"
     },
     {
@@ -228,11 +220,27 @@
       "tier": "☠️ TÓXICO"
     },
     {
+      "symbol": "DASHUSDT",
+      "total": 54,
+      "wins": 4,
+      "win_rate": 7.4,
+      "net_pnl": -53.86,
+      "tier": "☠️ TÓXICO"
+    },
+    {
       "symbol": "TIAUSDT",
       "total": 50,
       "wins": 0,
       "win_rate": 0.0,
       "net_pnl": -123.07,
+      "tier": "☠️ TÓXICO"
+    },
+    {
+      "symbol": "XRPUSDT",
+      "total": 32,
+      "wins": 0,
+      "win_rate": 0.0,
+      "net_pnl": -42.47,
       "tier": "☠️ TÓXICO"
     },
     {
@@ -242,17 +250,9 @@
       "win_rate": 0.0,
       "net_pnl": -8.75,
       "tier": "☠️ TÓXICO"
-    },
-    {
-      "symbol": "XRPUSDT",
-      "total": 2,
-      "wins": 0,
-      "win_rate": 0.0,
-      "net_pnl": -1.41,
-      "tier": "☠️ TÓXICO"
     }
   ],
-  "global_sim_wr": 85.1,
-  "total_sim_trades": 517,
+  "global_sim_wr": 73.7,
+  "total_sim_trades": 597,
   "total_real_trades": 11
 }
