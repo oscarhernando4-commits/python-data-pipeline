@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-12 02:00:51",
+  "timestamp": "2026-12-12 02:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -802,21 +802,6 @@
       "macro_trend": "BEARISH"
     },
     {
-      "symbol": "DASHUSDT",
-      "score": 60,
-      "price": 28.15,
-      "rsi_1m": 47.6,
-      "rsi_2m": 47.6,
-      "rsi_5m": 47.6,
-      "rsi_15m": 47.6,
-      "rsi_1h": 47.6,
-      "fii_score": 40,
-      "vol_surge_1m": 0.59,
-      "vol_surge": 0.59,
-      "trade_quality": "C_WAIT",
-      "macro_trend": "BEARISH"
-    },
-    {
       "symbol": "VETUSDT",
       "score": 60,
       "price": 0.003935,
@@ -963,6 +948,21 @@
       "fii_score": 40,
       "vol_surge_1m": 0.62,
       "vol_surge": 0.62,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "TIAUSDT",
+      "score": 50,
+      "price": 0.2379,
+      "rsi_1m": 44.3,
+      "rsi_2m": 44.3,
+      "rsi_5m": 44.3,
+      "rsi_15m": 44.3,
+      "rsi_1h": 44.3,
+      "fii_score": 40,
+      "vol_surge_1m": 0.39,
+      "vol_surge": 0.39,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
