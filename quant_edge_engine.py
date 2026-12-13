@@ -246,7 +246,7 @@ def compute_trade_exit_decision(
     elif setup == "BEAR_SHORT":
         eff_sl = float(sl_pct) if sl_pct is not None else -max(1.20, min(3.00, round(atr * 1.7, 2)))
         eff_tp = float(tp_pct) if tp_pct is not None else max(2.20, min(5.50, round(atr * 3.0, 2)))
-        eff_max_h = float(max_hold_hours or 12.0)
+        eff_max_h = float(max_hold_hours or 8.0)
         high_trig, low_trig = 2.40, 1.50
         high_floor = round(highest_pnl_pct * 0.72, 4)
         low_floor = round(max(0.85, highest_pnl_pct - 0.65), 4)
@@ -270,6 +270,10 @@ def compute_trade_exit_decision(
         floor = max(floor, low_floor)
         phase = 2
         phase_label = f"F2 Ganancia Asegurada (Cima +{highest_pnl_pct:.2f}% | Piso +{floor:.2f}%)"
+    elif highest_pnl_pct >= 1.00:
+        floor = max(floor, 0.25)
+        phase = 2
+        phase_label = f"F2 Escudo Break-Even (Cima +{highest_pnl_pct:.2f}% | Piso +{floor:.2f}%)"
 
     should_exit = False
     reason = ""

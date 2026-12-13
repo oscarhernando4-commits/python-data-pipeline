@@ -1633,7 +1633,7 @@ def quick_position_heartbeat():
         setup_name = pos.get("setup", "BEAR_SHORT" if is_short else "RS_BREAK")
         sl_override = pos.get("initial_sl_pct")
         tp_override = pos.get("target_tp_pct")
-        default_hold_h = 12.0 if setup_name == "BEAR_SHORT" else 24.0
+        default_hold_h = 8.0 if setup_name == "BEAR_SHORT" else 24.0
         max_hold_h = float(pos.get("max_hold_hours", default_hold_h))
 
         import time as _t
@@ -1914,7 +1914,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             setup=setup_name,
             sl_pct=active_pos_state.get("initial_sl_pct"),
             tp_pct=active_pos_state.get("target_tp_pct"),
-            max_hold_hours=float(active_pos_state.get("max_hold_hours", 12.0 if setup_name == "BEAR_SHORT" else 24.0)),
+            max_hold_hours=float(active_pos_state.get("max_hold_hours", 8.0 if setup_name == "BEAR_SHORT" else 24.0)),
         )
         trailing_floor_pct = dec["floor_pct"]
         phase = dec["phase"]
