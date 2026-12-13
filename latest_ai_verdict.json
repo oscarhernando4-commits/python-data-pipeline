@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-13 17:00:09",
+  "timestamp": "2026-12-13 17:14:00",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -109,6 +109,21 @@
       "vol_surge_1m": 0.61,
       "vol_surge": 0.61,
       "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "XRPUSDT",
+      "score": 70,
+      "price": 0.7829,
+      "rsi_1m": 48.5,
+      "rsi_2m": 48.5,
+      "rsi_5m": 48.5,
+      "rsi_15m": 48.5,
+      "rsi_1h": 48.5,
+      "fii_score": 65,
+      "vol_surge_1m": 1.46,
+      "vol_surge": 1.46,
+      "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
     {
@@ -873,6 +888,21 @@
       "fii_score": 40,
       "vol_surge_1m": 0.9,
       "vol_surge": 0.9,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "DASHUSDT",
+      "score": 50,
+      "price": 28.39,
+      "rsi_1m": 44.9,
+      "rsi_2m": 44.9,
+      "rsi_5m": 44.9,
+      "rsi_15m": 44.9,
+      "rsi_1h": 44.9,
+      "fii_score": 40,
+      "vol_surge_1m": 1.18,
+      "vol_surge": 1.18,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
