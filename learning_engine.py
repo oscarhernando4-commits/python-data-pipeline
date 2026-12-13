@@ -111,10 +111,16 @@ def save_memory(data):
         _MEM_MTIME_CACHE = {"sig": None, "data": None}
     sync_learning_note(data)
 
+def _filter_qe_real_trades(data: dict) -> list:
+    """Return QuantEdge-era REAL trades only so cloned simulation losses never poison biases or blacklists."""
+    real_source = data.get("real_history") or [h for h in data.get("history", []) if h.get("source") == "REAL"]
+    return _filter_qe_trades(real_source)
+
+
 def get_market_bias(data=None):
     if data is None:
         data = load_memory()
-    trades = _filter_qe_trades(data.get("history", []))
+    trades = _filter_qe_real_trades(data)
     long_w=0; long_l=0; short_w=0; short_l=0
     group_stats = {}
     
@@ -630,7 +636,7 @@ def get_dynamic_blacklist(data=None, min_trades_hard=10, wr_hard=25.0,
     """
     if data is None:
         data = load_memory()
-    trades = _filter_qe_trades(data.get("history", []))
+    trades = _filter_qe_real_trades(data)
     token_stats = {}
     for t in trades:
         sym = t.get("symbol", "").upper().strip()
@@ -671,7 +677,7 @@ def get_dynamic_elite(data=None, min_trades=5, wr_threshold=65.0):
     """
     if data is None:
         data = load_memory()
-    trades = _filter_qe_trades(data.get("history", []))
+    trades = _filter_qe_real_trades(data)
     token_stats = {}
     for t in trades:
         sym = t.get("symbol", "").upper().strip()

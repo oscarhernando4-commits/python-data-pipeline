@@ -2339,9 +2339,13 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 except Exception:
                     pass
 
-                if usdt_free < 5.10:
+                if cand_side == "SHORT":
+                    if (usdt_free * 0.98 * 2.0) < 5.20:
+                        print(f"  ⚠️ [PRE-FLIGHT FUTURES] Colateral ${usdt_free:.2f} USDT insuficiente para mínimo $5.20 a 2x. Operación omitida.")
+                        continue
+                elif usdt_free < 5.10:
                     print(f"  ⚠️ [PRE-FLIGHT] Saldo libre ${usdt_free:.2f} USDT < $5.10 mínimo Binance. Operación omitida.")
-                    return state
+                    continue
 
                 atr_1h = float(qe_sig.get("atr_pct", 1.0))
                 sl_pct_q = float(qe_sig.get("sl_pct", -1.80))

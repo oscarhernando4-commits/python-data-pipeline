@@ -456,7 +456,7 @@ def run_infinite_trading_matrix_cycle():
                         diag_reasons.append(f"SIN_SETUP_{macro_qe['regime']}")
                     elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(
                         csym,
-                        collateral_usd=(avail_fut_collat if avail_fut_collat >= 5.0 else None),
+                        collateral_usd=(max(0.0, avail_fut_collat - 0.05) if avail_fut_collat > 0 else None),
                         leverage=2,
                     ):
                         diag_reasons.append(f"SIN_CONTRATO_FUTURES({csym})")
@@ -514,7 +514,7 @@ def run_infinite_trading_matrix_cycle():
                 winner_sym = "NONE"
                 candidates_for_gemini = []
             else:
-                candidates_for_gemini = valid_base_candidates[:3]
+                candidates_for_gemini = valid_base_candidates[:5]
                 print(f"🎯 [FINALISTAS QUANT DUAL] {len(valid_base_candidates)} setups validados (Top {len(candidates_for_gemini)}: {[c['symbol'] for c in candidates_for_gemini]}). Consultando Comité Gemini AI...", flush=True)
 
                 import fundamental_sentinel
