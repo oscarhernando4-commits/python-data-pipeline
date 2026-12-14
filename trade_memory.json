@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 312,
-    "wins": 191,
+    "total_trades": 313,
+    "wins": 192,
     "losses": 121,
-    "win_rate_pct": 61.22,
-    "total_pnl_usd": 0.6395
+    "win_rate_pct": 61.34,
+    "total_pnl_usd": 0.6459
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -7218,6 +7218,30 @@
       "pnl_usd": 0.2002,
       "result": "WIN",
       "notes": "Real SHORT exited via Trailing Floor +1.64% (Cima +2.29%, Actual +1.64%) (Bruto: +1.64%, Fee: -0.12%, Neto: +1.52%)",
+      "context": {
+        "score": 98,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.1129,
+        "vol_surge": 7.78,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-14 20:23:11",
+      "timestamp_ms": 1797279791575,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "CRVUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1196,
+      "exit_price": 0.1194,
+      "pnl_usd": 0.0064,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +0.25% (Cima +1.09%, Actual +0.17%) (Bruto: +0.17%, Fee: -0.12%, Neto: +0.05%)",
       "context": {
         "score": 98,
         "rsi_15m": 50.0,
@@ -14700,6 +14724,30 @@
       "pnl_usd": 0.2002,
       "result": "WIN",
       "notes": "Real SHORT exited via Trailing Floor +1.64% (Cima +2.29%, Actual +1.64%) (Bruto: +1.64%, Fee: -0.12%, Neto: +1.52%)",
+      "context": {
+        "score": 98,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.1129,
+        "vol_surge": 7.78,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-14 20:23:11",
+      "timestamp_ms": 1797279791575,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "CRVUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1196,
+      "exit_price": 0.1194,
+      "pnl_usd": 0.0064,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +0.25% (Cima +1.09%, Actual +0.17%) (Bruto: +0.17%, Fee: -0.12%, Neto: +0.05%)",
       "context": {
         "score": 98,
         "rsi_15m": 50.0,
