@@ -17,8 +17,8 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 113.9,
-    "highest_price": 0.119,
-    "phase": 1,
+    "highest_price": 0.1183,
+    "phase": 2,
     "initial_sl_pct": -1.89,
     "target_tp_pct": 3.34,
     "max_hold_hours": 8.0,
@@ -30,8 +30,8 @@
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797267039714,
     "btc_entry_price": 46534.82,
-    "holding_cycles": 89,
-    "volatility_regime": "F1 Proteccion ATR (Cima +0.50% | SL -1.89%)"
+    "holding_cycles": 103,
+    "volatility_regime": "F2 Escudo Break-Even (Cima +1.09% | Piso +0.25%)"
   },
   "last_trade_time": "26-12-14<br>16:50",
   "status": "🔴 En Vivo SHORT (CRVUSDT @ $0.1196)",
