@@ -17,8 +17,8 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 3696.0,
-    "highest_price": 0.003771,
-    "phase": 1,
+    "highest_price": 0.003763,
+    "phase": 2,
     "initial_sl_pct": -1.42,
     "target_tp_pct": 2.51,
     "max_hold_hours": 8.0,
@@ -31,7 +31,7 @@
     "entry_time_ms": 1797287750520,
     "btc_entry_price": 45753.46,
     "holding_cycles": 113,
-    "volatility_regime": "F1 Proteccion ATR (Cima +0.87% | SL -1.42%)"
+    "volatility_regime": "F2 Escudo Break-Even (Cima +1.08% | Piso +0.25%)"
   },
   "last_trade_time": "26-12-14<br>22:35",
   "status": "🔴 En Vivo SHORT (VETUSDT @ $0.0038)",
