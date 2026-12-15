@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 314,
-    "wins": 193,
+    "total_trades": 315,
+    "wins": 194,
     "losses": 121,
-    "win_rate_pct": 61.46,
-    "total_pnl_usd": 0.8242
+    "win_rate_pct": 61.59,
+    "total_pnl_usd": 1.0217
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -7276,6 +7276,30 @@
       "hold_min": 395.2,
       "notes": "Take Profit ATR +2.80% (Actual +3.41%)",
       "context": {}
+    },
+    {
+      "timestamp": "2026-12-15 04:13:06",
+      "timestamp_ms": 1797307986709,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "VETUSDT",
+      "side": "SHORT",
+      "entry_price": 0.003804,
+      "exit_price": 0.003746,
+      "pnl_usd": 0.1975,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +1.58% (Cima +2.23%, Actual +1.52%) (Bruto: +1.52%, Fee: -0.12%, Neto: +1.40%)",
+      "context": {
+        "score": 92,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 0.8369,
+        "vol_surge": 2.3,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
     }
   ],
   "real_history": [
@@ -14801,6 +14825,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 0.8082,
         "vol_surge": 3.28,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-15 04:13:06",
+      "timestamp_ms": 1797307986709,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "VETUSDT",
+      "side": "SHORT",
+      "entry_price": 0.003804,
+      "exit_price": 0.003746,
+      "pnl_usd": 0.1975,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +1.58% (Cima +2.23%, Actual +1.52%) (Bruto: +1.52%, Fee: -0.12%, Neto: +1.40%)",
+      "context": {
+        "score": 92,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 0.8369,
+        "vol_surge": 2.3,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",

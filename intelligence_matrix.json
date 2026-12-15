@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15 04:09:32 UTC",
+  "updated_at": "2026-12-15 04:13:10 UTC",
   "elite_tokens": [
     {
       "symbol": "POLUSDT",
@@ -15,14 +15,6 @@
       "wins": 100,
       "win_rate": 100.0,
       "net_pnl": 97.97,
-      "tier": "🟢 A SÓLIDO"
-    },
-    {
-      "symbol": "VETUSDT",
-      "total": 16,
-      "wins": 16,
-      "win_rate": 100.0,
-      "net_pnl": 55.79,
       "tier": "🟢 A SÓLIDO"
     },
     {
@@ -128,6 +120,14 @@
       "win_rate": 100.0,
       "net_pnl": 0.62,
       "tier": "🔵 B BALANCED"
+    },
+    {
+      "symbol": "VETUSDT",
+      "total": 2,
+      "wins": 2,
+      "win_rate": 100.0,
+      "net_pnl": 0.38,
+      "tier": "💎 A+ ÉLITE"
     },
     {
       "symbol": "AAVEUSDT",
@@ -262,5 +262,5 @@
   ],
   "global_sim_wr": 72.2,
   "total_sim_trades": 636,
-  "total_real_trades": 14
+  "total_real_trades": 15
 }
