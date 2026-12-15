@@ -15,7 +15,7 @@
     "side": "LONG",
     "setup": "DECOUPLED_LEADER",
     "quantity": 47.5,
-    "highest_price": 0.15608,
+    "highest_price": 0.1561,
     "phase": 1,
     "initial_sl_pct": -1.6,
     "target_tp_pct": 6.0,
@@ -27,7 +27,9 @@
     "obv_trend": "ACCUMULATING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797357420151,
-    "btc_entry_price": 45065.71
+    "btc_entry_price": 45065.71,
+    "holding_cycles": 0,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.01% | SL -1.60%)"
   },
   "last_trade_time": "26-12-15<br>17:56",
   "status": "🔵 En Vivo LONG (JSTUSDT @ $0.1561)",
@@ -39,7 +41,7 @@
   "_last_closed_symbol": "VETUSDT",
   "_last_closed_time": 1797307986.700824,
   "_last_exit_price": 0.003746,
-  "_btc_last_price": 45077.05,
+  "_btc_last_price": 45030.5,
   "last_trading_day": "2026-12-15",
   "_daily_pnl_date": "2026-12-15",
   "_daily_pnl_usd": 0.1975,
@@ -50,7 +52,7 @@
   "_consecutive_losses": 0,
   "_cached_futures_usdt_free": 0.0069,
   "_futures_enabled": true,
-  "_futures_last_probe_ts": 1797357423.2807105,
+  "_futures_last_probe_ts": 1797357482.7881694,
   "_symbol_side_cooldown": {
     "CRVUSDT_SHORT": 1795996883.1467433,
     "SEIUSDT_SHORT": 1796021828.2772079,
