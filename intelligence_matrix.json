@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16 11:54:20 UTC",
+  "updated_at": "2026-12-16 11:56:10 UTC",
   "elite_tokens": [
     {
       "symbol": "POLUSDT",
@@ -194,6 +194,14 @@
       "tier": "🔵 B BALANCED"
     },
     {
+      "symbol": "NEARUSDT",
+      "total": 1,
+      "wins": 1,
+      "win_rate": 100.0,
+      "net_pnl": 0.15,
+      "tier": "🔵 B BALANCED"
+    },
+    {
       "symbol": "APTUSDT",
       "total": 1,
       "wins": 1,
@@ -302,5 +310,5 @@
   ],
   "global_sim_wr": 78.9,
   "total_sim_trades": 843,
-  "total_real_trades": 19
+  "total_real_trades": 20
 }
