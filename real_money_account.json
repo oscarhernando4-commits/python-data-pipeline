@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 7.0,
-    "highest_price": 2.171,
+    "highest_price": 2.167,
     "phase": 1,
     "initial_sl_pct": -2.9,
     "target_tp_pct": 5.11,
@@ -29,7 +29,9 @@
     "obv_trend": "DISTRIBUTING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797431232097,
-    "btc_entry_price": 43327.53
+    "btc_entry_price": 43327.53,
+    "holding_cycles": 0,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.18% | SL -2.90%)"
   },
   "last_trade_time": "26-12-16<br>14:26",
   "status": "🔴 En Vivo SHORT (NEARUSDT @ $2.1710)",
@@ -41,7 +43,7 @@
   "_last_closed_symbol": "NEARUSDT",
   "_last_closed_time": 1797431136.9812853,
   "_last_exit_price": 2.174,
-  "_btc_last_price": 43330.03,
+  "_btc_last_price": 43321.12,
   "last_trading_day": "2026-12-16",
   "_daily_pnl_date": "2026-12-16",
   "_daily_pnl_usd": 0.6442,
@@ -52,7 +54,7 @@
   "_consecutive_losses": 0,
   "_cached_futures_usdt_free": 0.5397,
   "_futures_enabled": true,
-  "_futures_last_probe_ts": 1797431236.4735773,
+  "_futures_last_probe_ts": 1797431284.0291104,
   "_symbol_side_cooldown": {
     "CRVUSDT_SHORT": 1795996883.1467433,
     "SEIUSDT_SHORT": 1796021828.2772079,
