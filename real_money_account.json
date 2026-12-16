@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 82.0,
-    "highest_price": 0.1779,
+    "highest_price": 0.1767,
     "phase": 1,
     "initial_sl_pct": -2.56,
     "target_tp_pct": 4.51,
@@ -29,7 +29,9 @@
     "obv_trend": "DISTRIBUTING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797400624221,
-    "btc_entry_price": 44785.32
+    "btc_entry_price": 44785.32,
+    "holding_cycles": 3,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.67% | SL -2.56%)"
   },
   "last_trade_time": "26-12-16<br>05:56",
   "status": "🔴 En Vivo SHORT (STXUSDT @ $0.1779)",
@@ -41,7 +43,7 @@
   "_last_closed_symbol": "HBARUSDT",
   "_last_closed_time": 1797380558.00622,
   "_last_exit_price": 0.04516,
-  "_btc_last_price": 44784.53,
+  "_btc_last_price": 44807.23,
   "last_trading_day": "2026-12-16",
   "_daily_pnl_date": "2026-12-16",
   "_daily_pnl_usd": 0.018,
@@ -52,7 +54,7 @@
   "_consecutive_losses": 0,
   "_cached_futures_usdt_free": 0.151,
   "_futures_enabled": true,
-  "_futures_last_probe_ts": 1797400627.9719741,
+  "_futures_last_probe_ts": 1797400686.0263724,
   "_symbol_side_cooldown": {
     "CRVUSDT_SHORT": 1795996883.1467433,
     "SEIUSDT_SHORT": 1796021828.2772079,
