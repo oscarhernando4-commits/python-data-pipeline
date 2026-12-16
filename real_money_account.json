@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 83.0,
-    "highest_price": 0.1773,
+    "highest_price": 0.1758,
     "phase": 1,
     "initial_sl_pct": -2.7,
     "target_tp_pct": 4.77,
@@ -29,7 +29,9 @@
     "obv_trend": "DISTRIBUTING",
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797406949604,
-    "btc_entry_price": 44396.56
+    "btc_entry_price": 44396.56,
+    "holding_cycles": 15,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.85% | SL -2.70%)"
   },
   "last_trade_time": "26-12-16<br>07:42",
   "status": "🔴 En Vivo SHORT (STXUSDT @ $0.1773)",
