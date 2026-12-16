@@ -17,8 +17,8 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 6.0,
-    "highest_price": 2.252,
-    "phase": 1,
+    "highest_price": 2.22,
+    "phase": 2,
     "initial_sl_pct": -2.7,
     "target_tp_pct": 4.76,
     "max_hold_hours": 8.0,
@@ -30,8 +30,8 @@
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797415287526,
     "btc_entry_price": 43812.19,
-    "holding_cycles": 0,
-    "volatility_regime": "F1 Proteccion ATR (Cima +0.04% | SL -2.70%)"
+    "holding_cycles": 38,
+    "volatility_regime": "F2 Escudo Break-Even (Cima +1.46% | Piso +0.25%)"
   },
   "last_trade_time": "26-12-16<br>10:01",
   "status": "🔴 En Vivo SHORT (NEARUSDT @ $2.2530)",
