@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16 01:56:39 UTC",
+  "updated_at": "2026-12-16 03:58:04 UTC",
   "elite_tokens": [
     {
       "symbol": "POLUSDT",
@@ -31,6 +31,14 @@
       "wins": 33,
       "win_rate": 100.0,
       "net_pnl": 76.65,
+      "tier": "🟢 A SÓLIDO"
+    },
+    {
+      "symbol": "JSTUSDT",
+      "total": 21,
+      "wins": 21,
+      "win_rate": 100.0,
+      "net_pnl": 42.46,
       "tier": "🟢 A SÓLIDO"
     },
     {
@@ -202,14 +210,6 @@
       "tier": "🔵 B BALANCED"
     },
     {
-      "symbol": "JSTUSDT",
-      "total": 1,
-      "wins": 1,
-      "win_rate": 100.0,
-      "net_pnl": 0.05,
-      "tier": "🔵 B BALANCED"
-    },
-    {
       "symbol": "HYPEUSDT",
       "total": 104,
       "wins": 103,
@@ -292,7 +292,7 @@
       "tier": "☠️ TÓXICO"
     }
   ],
-  "global_sim_wr": 75.4,
-  "total_sim_trades": 723,
+  "global_sim_wr": 76.0,
+  "total_sim_trades": 743,
   "total_real_trades": 17
 }
