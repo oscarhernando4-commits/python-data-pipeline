@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 318,
-    "wins": 197,
+    "total_trades": 319,
+    "wins": 198,
     "losses": 121,
-    "win_rate_pct": 61.95,
-    "total_pnl_usd": 1.0936
+    "win_rate_pct": 62.07,
+    "total_pnl_usd": 1.3249
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -7367,6 +7367,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 1.504,
         "vol_surge": 3.7,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-16 09:20:01",
+      "timestamp_ms": 1797412801802,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "STXUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1773,
+      "exit_price": 0.1743,
+      "pnl_usd": 0.2313,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +1.72% (Cima +2.37%, Actual +1.69%) (Bruto: +1.69%, Fee: -0.12%, Neto: +1.57%)",
+      "context": {
+        "score": 91,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.5889,
+        "vol_surge": 1.35,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",
@@ -14993,6 +15017,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 1.504,
         "vol_surge": 3.7,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-16 09:20:01",
+      "timestamp_ms": 1797412801802,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "STXUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1773,
+      "exit_price": 0.1743,
+      "pnl_usd": 0.2313,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +1.72% (Cima +2.37%, Actual +1.69%) (Bruto: +1.69%, Fee: -0.12%, Neto: +1.57%)",
+      "context": {
+        "score": 91,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.5889,
+        "vol_surge": 1.35,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",
