@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 316,
-    "wins": 195,
+    "total_trades": 317,
+    "wins": 196,
     "losses": 121,
-    "win_rate_pct": 61.71,
-    "total_pnl_usd": 1.0685
+    "win_rate_pct": 61.83,
+    "total_pnl_usd": 1.0865
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -30,7 +30,6 @@
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on XRPUSDT)"
     ],
     "boosted_patterns": [
-      "BOOST LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on ONDOUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on HYPEUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on POLUSDT)",
       "BOOST LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on WLFIUSDT)",
@@ -49,7 +48,8 @@
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on TAOUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on CRVUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on VETUSDT)",
-      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on JSTUSDT)"
+      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on JSTUSDT)",
+      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on HBARUSDT)"
     ]
   },
   "history": [
@@ -7322,6 +7322,30 @@
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-16 00:22:38",
+      "timestamp_ms": 1797380558016,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "HBARUSDT",
+      "side": "SHORT",
+      "entry_price": 0.04527,
+      "exit_price": 0.04516,
+      "pnl_usd": 0.018,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +0.25% (Cima +1.21%, Actual +0.24%) (Bruto: +0.24%, Fee: -0.12%, Neto: +0.12%)",
+      "context": {
+        "score": 90,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 0.9902,
+        "vol_surge": 1.75,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
         "macro_trend_4h": "BEAR_CRASH"
       }
     }
@@ -14900,6 +14924,30 @@
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-16 00:22:38",
+      "timestamp_ms": 1797380558016,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "HBARUSDT",
+      "side": "SHORT",
+      "entry_price": 0.04527,
+      "exit_price": 0.04516,
+      "pnl_usd": 0.018,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +0.25% (Cima +1.21%, Actual +0.24%) (Bruto: +0.24%, Fee: -0.12%, Neto: +0.12%)",
+      "context": {
+        "score": 90,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 0.9902,
+        "vol_surge": 1.75,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
         "macro_trend_4h": "BEAR_CRASH"
       }
     }
