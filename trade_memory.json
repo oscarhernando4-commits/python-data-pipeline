@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 317,
-    "wins": 196,
+    "total_trades": 318,
+    "wins": 197,
     "losses": 121,
-    "win_rate_pct": 61.83,
-    "total_pnl_usd": 1.0865
+    "win_rate_pct": 61.95,
+    "total_pnl_usd": 1.0936
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -30,7 +30,6 @@
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on XRPUSDT)"
     ],
     "boosted_patterns": [
-      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on HYPEUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on POLUSDT)",
       "BOOST LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on WLFIUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on HYPEUSDT)",
@@ -49,7 +48,8 @@
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on CRVUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on VETUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on JSTUSDT)",
-      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on HBARUSDT)"
+      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on HBARUSDT)",
+      "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on STXUSDT)"
     ]
   },
   "history": [
@@ -7348,6 +7348,30 @@
       "hold_min": 720.0,
       "notes": "Time-Stop 12h (Actual +2.10%)",
       "context": {}
+    },
+    {
+      "timestamp": "2026-12-16 07:41:54",
+      "timestamp_ms": 1797406914638,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "STXUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1779,
+      "exit_price": 0.1776,
+      "pnl_usd": 0.0071,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +0.25% (Cima +1.46%, Actual +0.17%) (Bruto: +0.17%, Fee: -0.12%, Neto: +0.05%)",
+      "context": {
+        "score": 89,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.504,
+        "vol_surge": 3.7,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
     }
   ],
   "real_history": [
@@ -14945,6 +14969,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 0.9902,
         "vol_surge": 1.75,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-16 07:41:54",
+      "timestamp_ms": 1797406914638,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "STXUSDT",
+      "side": "SHORT",
+      "entry_price": 0.1779,
+      "exit_price": 0.1776,
+      "pnl_usd": 0.0071,
+      "result": "WIN",
+      "notes": "Real SHORT exited via Trailing Floor +0.25% (Cima +1.46%, Actual +0.17%) (Bruto: +0.17%, Fee: -0.12%, Neto: +0.05%)",
+      "context": {
+        "score": 89,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.504,
+        "vol_surge": 3.7,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",
