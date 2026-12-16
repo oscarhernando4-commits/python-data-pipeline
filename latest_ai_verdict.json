@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-16 19:00:10",
+  "timestamp": "2026-12-16 19:16:00",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -245,6 +245,21 @@
       "vol_surge": 0.99,
       "trade_quality": "B_TREND",
       "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "TRXUSDT",
+      "score": 70,
+      "price": 0.2798,
+      "rsi_1m": 47.3,
+      "rsi_2m": 47.3,
+      "rsi_5m": 47.3,
+      "rsi_15m": 47.3,
+      "rsi_1h": 47.3,
+      "fii_score": 40,
+      "vol_surge_1m": 2.52,
+      "vol_surge": 2.52,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BULLISH"
     },
     {
       "symbol": "POLUSDT",
