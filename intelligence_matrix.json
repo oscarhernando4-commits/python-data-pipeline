@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16 16:38:29 UTC",
+  "updated_at": "2026-12-16 16:41:14 UTC",
   "elite_tokens": [
     {
       "symbol": "POLUSDT",
@@ -114,20 +114,20 @@
       "tier": "🔵 B BALANCED"
     },
     {
+      "symbol": "NEARUSDT",
+      "total": 3,
+      "wins": 3,
+      "win_rate": 100.0,
+      "net_pnl": 0.56,
+      "tier": "💎 A+ ÉLITE"
+    },
+    {
       "symbol": "CAKEUSDT",
       "total": 2,
       "wins": 2,
       "win_rate": 100.0,
       "net_pnl": 2.23,
       "tier": "🔵 B BALANCED"
-    },
-    {
-      "symbol": "NEARUSDT",
-      "total": 2,
-      "wins": 2,
-      "win_rate": 100.0,
-      "net_pnl": 0.39,
-      "tier": "💎 A+ ÉLITE"
     },
     {
       "symbol": "STXUSDT",
@@ -310,5 +310,5 @@
   ],
   "global_sim_wr": 75.3,
   "total_sim_trades": 883,
-  "total_real_trades": 21
+  "total_real_trades": 22
 }
