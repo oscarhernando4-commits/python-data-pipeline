@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-17 15:00:12",
+  "timestamp": "2026-12-17 15:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -157,6 +157,36 @@
       "macro_trend": "BEARISH"
     },
     {
+      "symbol": "ZECUSDT",
+      "score": 85,
+      "price": 679.6,
+      "rsi_1m": 74.4,
+      "rsi_2m": 74.4,
+      "rsi_5m": 74.4,
+      "rsi_15m": 74.4,
+      "rsi_1h": 74.4,
+      "fii_score": 65,
+      "vol_surge_1m": 1.75,
+      "vol_surge": 1.75,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "LINKUSDT",
+      "score": 85,
+      "price": 7.587,
+      "rsi_1m": 84.4,
+      "rsi_2m": 84.4,
+      "rsi_5m": 84.4,
+      "rsi_15m": 84.4,
+      "rsi_1h": 84.4,
+      "fii_score": 65,
+      "vol_surge_1m": 1.51,
+      "vol_surge": 1.51,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
       "symbol": "ADAUSDT",
       "score": 85,
       "price": 0.1294,
@@ -183,6 +213,21 @@
       "fii_score": 65,
       "vol_surge_1m": 3.58,
       "vol_surge": 3.58,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "BCHUSDT",
+      "score": 85,
+      "price": 185.5,
+      "rsi_1m": 67.9,
+      "rsi_2m": 67.9,
+      "rsi_5m": 67.9,
+      "rsi_15m": 67.9,
+      "rsi_1h": 67.9,
+      "fii_score": 65,
+      "vol_surge_1m": 1.35,
+      "vol_surge": 1.35,
       "trade_quality": "B_TREND",
       "macro_trend": "BEARISH"
     },
