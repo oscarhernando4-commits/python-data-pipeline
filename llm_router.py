@@ -410,7 +410,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     1. SI HAY VARIOS FINALISTAS: elige el líder más limpio (mejor liquidez, menor spread, mejor flujo CVD alineado con su dirección).
     2. VETA (`"approved": false, "action": "HOLD", "confidence": 85-98`) ÚNICAMENTE SI EXISTE CISNE NEGRO REAL:
        - Hack, exploit, suspensión o delisting confirmado en las noticias del token, O
-       - Libro peligroso: Spread > 0.30%, o Bids < $8,000 USD (en LONG) / Asks < $8,000 USD (en SHORT).
+       - Libro peligroso: Spread > 0.15% (en LONG Spot) o > 0.30% (en SHORT Futuros), o Bids < $8,000 USD (en LONG) / Asks < $8,000 USD (en SHORT).
     3. PROHIBIDO VETAR un setup QuantEdge por micro-ruido 1M/15M o RSI puntual; si no hay cisne negro, APRUEBA con la dirección exacta del candidato.
 
     CONTEXTO MACRO:

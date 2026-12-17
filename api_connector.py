@@ -2302,8 +2302,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 bid_vol = ob_info.get("bid_vol_usdt", 0.0)
                 ask_vol = ob_info.get("ask_vol_usdt", 0.0)
                 side_vol = bid_vol if cand_side == "LONG" else min(bid_vol, ask_vol)
-                if not ob_info.get("is_orderbook_ok", False) or spread_now > 0.35:
-                    print(f"  ⛔ [{cand_sym}] Ordenbook inválido/spread excesivo ({spread_now:.3f}% > 0.35%).")
+                max_spread = 0.15 if cand_side == "LONG" else 0.35
+                if not ob_info.get("is_orderbook_ok", False) or spread_now > max_spread:
+                    print(f"  ⛔ [{cand_sym}] Ordenbook inválido/spread excesivo ({spread_now:.3f}% > {max_spread:.2f}%).")
                     continue
                 if side_vol < 8000.0 and spread_now > 0.15:
                     print(f"  ⛔ [{cand_sym}] Liquidez delgada (Bids=${bid_vol:,.0f} / Asks=${ask_vol:,.0f}).")

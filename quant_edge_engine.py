@@ -345,6 +345,9 @@ def evaluate_asset_signal(
         key = f"{symbol}_{side_str}"
         return float(cd_map.get(key, 0.0)) <= cur_sec
 
+    # Blindaje Spot LONG: excluir tokens de micro-tick (<$0.0001) y volatilidad extrema (>2.00% ATR)
+    long_spot_ok = (sym_1h["c"][si] >= 0.0001 and atr <= 2.00 and _not_cooled("LONG"))
+
     def _eval_rs_breakout(setup_name: str, vs_min: float, tbuy_min: float, rs8_min: float, rs24_min: float) -> Optional[Dict[str, Any]]:
         """Shared 8H Relative Strength leader breakout evaluator for RS_BREAK and EARLY_RECOVERY."""
         if not (
@@ -389,13 +392,13 @@ def evaluate_asset_signal(
         }
 
     # 1. BULL: Relative Strength Leader 8H Breakout (Spot LONG)
-    if macro["is_bull"] and _not_cooled("LONG"):
+    if macro["is_bull"] and long_spot_ok:
         res_bull = _eval_rs_breakout("RS_BREAK", vs_min=1.40, tbuy_min=54.0, rs8_min=0.014, rs24_min=0.015)
         if res_bull:
             return res_bull
 
-    # 2. TRANSITION / NON-BULL: Decoupled 4H Super-Leader (Spot LONG)
-    if not macro["is_bull"] and _not_cooled("LONG"):
+    # 2. TRANSITION ONLY: Decoupled 4H Super-Leader (prohibido operar LONG durante BEAR_CRASH; ATR<=1.80%)
+    if (not macro["is_bull"]) and (not macro["is_bear"]) and atr <= 1.80 and long_spot_ok:
         if (
             macro["btc_1h_ret"] >= -0.20
             and sym_4h["e21"][s4] > sym_4h["e50"][s4]
@@ -435,7 +438,7 @@ def evaluate_asset_signal(
                 }
 
     # 2b. TRANSITION EARLY RECOVERY: Post-crash rebound with aligned BTC 4H & 1H momentum (Spot LONG)
-    if (not macro["is_bull"]) and (not macro["is_bear"]) and _not_cooled("LONG"):
+    if (not macro["is_bull"]) and (not macro["is_bear"]) and long_spot_ok:
         b4 = len(btc_4h["c"]) - 1
         btc_1h_up = btc_1h["c"][bi] > btc_1h["e21"][bi] and btc_1h["e21"][bi] > btc_1h["e50"][bi]
         btc_4h_rec = btc_4h["c"][b4] > btc_4h["e50"][b4] and btc_4h["rsi"][b4] >= 55.0
@@ -449,7 +452,7 @@ def evaluate_asset_signal(
     if (
         macro["is_bull"]
         or (not macro["is_bear"] and btc_4h["e21"][b4_pb] > btc_4h["e50"][b4_pb])
-    ) and _not_cooled("LONG"):
+    ) and long_spot_ok:
         if (
             sym_4h["e21"][s4] > sym_4h["e50"][s4]
             and sym_1h["e21"][si] > sym_1h["e50"][si]
