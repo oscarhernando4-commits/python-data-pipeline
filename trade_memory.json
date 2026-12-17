@@ -1,14 +1,13 @@
 {
   "stats": {
-    "total_trades": 322,
+    "total_trades": 323,
     "wins": 201,
-    "losses": 121,
-    "win_rate_pct": 62.42,
-    "total_pnl_usd": 1.8835
+    "losses": 122,
+    "win_rate_pct": 62.23,
+    "total_pnl_usd": 1.616
   },
   "learned_rules": {
     "blocked_patterns": [
-      "BLOCK LONG when Vol1M:Dead(<0.70x) + OBV:ACCUMULATING + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on UNIUSDT)",
       "BLOCK LONG when Vol1M:Dead(<0.70x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on PEPEUSDT)",
       "BLOCK LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on NEXOUSDT)",
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on STRKUSDT)",
@@ -27,7 +26,8 @@
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on MORPHOUSDT)",
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on CRVUSDT)",
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on SEIUSDT)",
-      "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on XRPUSDT)"
+      "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on XRPUSDT)",
+      "BLOCK LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:TRANSITION (Lost on PEPEUSDT)"
     ],
     "boosted_patterns": [
       "BOOST LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on WLFIUSDT)",
@@ -7468,6 +7468,30 @@
       "hold_min": 419.3,
       "notes": "Trailing Floor +2.72% (Cima +3.78%, Actual +1.76%)",
       "context": {}
+    },
+    {
+      "timestamp": "2026-12-17 13:31:42",
+      "timestamp_ms": 1797514302184,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "PEPEUSDT",
+      "side": "LONG",
+      "entry_price": 3.93e-06,
+      "exit_price": 3.81e-06,
+      "pnl_usd": -0.2675,
+      "result": "LOSS",
+      "notes": "Real LONG exited via Stop Loss ATR -2.80% (Actual -3.05%) (Bruto: -3.05%, Fee: -0.15%, Neto: -3.20%)",
+      "context": {
+        "score": 97,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 2.0586,
+        "vol_surge": 2.96,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "TRANSITION"
+      }
     }
   ],
   "real_history": [
@@ -15189,6 +15213,30 @@
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",
         "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-17 13:31:42",
+      "timestamp_ms": 1797514302184,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "PEPEUSDT",
+      "side": "LONG",
+      "entry_price": 3.93e-06,
+      "exit_price": 3.81e-06,
+      "pnl_usd": -0.2675,
+      "result": "LOSS",
+      "notes": "Real LONG exited via Stop Loss ATR -2.80% (Actual -3.05%) (Bruto: -3.05%, Fee: -0.15%, Neto: -3.20%)",
+      "context": {
+        "score": 97,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 2.0586,
+        "vol_surge": 2.96,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "TRANSITION"
       }
     }
   ]
