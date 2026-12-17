@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-17 16:00:19",
+  "timestamp": "2026-12-17 16:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -633,6 +633,36 @@
       "fii_score": 65,
       "vol_surge_1m": 1.34,
       "vol_surge": 1.34,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "ADAUSDT",
+      "score": 75,
+      "price": 0.1285,
+      "rsi_1m": 67.4,
+      "rsi_2m": 67.4,
+      "rsi_5m": 67.4,
+      "rsi_15m": 67.4,
+      "rsi_1h": 67.4,
+      "fii_score": 40,
+      "vol_surge_1m": 1.01,
+      "vol_surge": 1.01,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "BCHUSDT",
+      "score": 75,
+      "price": 184.3,
+      "rsi_1m": 61.4,
+      "rsi_2m": 61.4,
+      "rsi_5m": 61.4,
+      "rsi_15m": 61.4,
+      "rsi_1h": 61.4,
+      "fii_score": 40,
+      "vol_surge_1m": 1.17,
+      "vol_surge": 1.17,
       "trade_quality": "B_TREND",
       "macro_trend": "BEARISH"
     },
