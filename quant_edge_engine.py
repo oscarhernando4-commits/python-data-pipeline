@@ -20,6 +20,9 @@ FUTURES_FEE_PCT = 0.12
 # Universe liquidity cap / high-slippage tokens kept out by structural liquidity & spread rules
 DEFAULT_SLIPPAGE_PCT = 0.05
 
+# Execution direction toggle: Option 2 (Solo Futuros) disables Spot LONG entries; idle capital remains safely in Spot USDT
+SPOT_LONG_ENABLED = False
+
 
 def parse_binance_klines(raw_klines: List[Any], only_closed: bool = True, interval_ms: int = 3600000, now_ms: Optional[int] = None) -> List[List[float]]:
     """Normalize Binance /klines array rows into [ts_open, o, h, l, c, v, qv, tb] floats."""
@@ -309,6 +312,7 @@ def evaluate_asset_signal(
     btc_1h: Optional[Dict[str, List[float]]],
     btc_4h: Optional[Dict[str, List[float]]],
     allow_short: bool = False,
+    allow_long: Optional[bool] = None,
     cooldown_map: Optional[Dict[str, float]] = None,
     now_sec: Optional[float] = None,
 ) -> Optional[Dict[str, Any]]:
@@ -345,8 +349,9 @@ def evaluate_asset_signal(
         key = f"{symbol}_{side_str}"
         return float(cd_map.get(key, 0.0)) <= cur_sec
 
-    # Blindaje Spot LONG: excluir tokens de micro-tick (<$0.0001) y volatilidad extrema (>2.00% ATR)
-    long_spot_ok = (sym_1h["c"][si] >= 0.0001 and atr <= 2.00 and _not_cooled("LONG"))
+    # Blindaje Spot LONG: desactivado por completo cuando SPOT_LONG_ENABLED=False (Solo Futuros Mode)
+    _allow_long = SPOT_LONG_ENABLED if allow_long is None else bool(allow_long)
+    long_spot_ok = _allow_long and (sym_1h["c"][si] >= 0.0001 and atr <= 2.00 and _not_cooled("LONG"))
 
     def _eval_rs_breakout(setup_name: str, vs_min: float, tbuy_min: float, rs8_min: float, rs24_min: float) -> Optional[Dict[str, Any]]:
         """Shared 8H Relative Strength leader breakout evaluator for RS_BREAK and EARLY_RECOVERY."""

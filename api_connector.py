@@ -2042,8 +2042,10 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
     # CASE 2: No active position - Look for SPOT LONG Entry (15-FINALIST CASCADE)
     # ========================================
     else:
+        import quant_edge_engine as _qee_entry
+        spot_long_enabled = bool(getattr(_qee_entry, "SPOT_LONG_ENABLED", False))
         state["position"] = None
-        state["status"] = "🟦 Buscando Entrada A+ (Modo Francotirador)"
+        state["status"] = "🟦 Buscando Entrada A+ (Modo Francotirador)" if spot_long_enabled else "🛡️ Solo Futuros 3x (USDT Protegido en Spot)"
         check_and_apply_utc_daily_reset(state)
         
         # 🚫 Stablecoin & Non-Speculative Commodity Peg filter (USDT, USDC, PAXG, XAUT, etc.)
@@ -2113,6 +2115,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                             "quant_edge": c_qe,
                         })
         
+        if not spot_long_enabled and candidate_queue:
+            candidate_queue = [c for c in candidate_queue if c.get("side") == "SHORT"]
+
         if not candidate_queue:
             return
 
@@ -2273,6 +2278,10 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             sym_clean = cand_sym.replace("USDT", "")
 
             if sym_clean in stablecoins_blacklist or cand_sym in stablecoins_blacklist:
+                continue
+
+            if not spot_long_enabled and cand_side != "SHORT":
+                print(f"  🛡️ [MODO SOLO FUTUROS] {cand_sym} ({cand_side}) omitido: Spot LONG desactivado (USDT protegido).")
                 continue
 
             # Cooldown cuantitativo de 18h tras pérdida en el mismo (símbolo, dirección)
