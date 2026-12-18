@@ -68,6 +68,105 @@ _WHITELIST_WINNERS = {
 _QE_1H_CACHE = getattr(sys, "_qe_1h_cache", {})
 sys._qe_1h_cache = _QE_1H_CACHE
 
+
+def _aggregate_rolling_1h_from_15m(bars_15m: list, phase: int = 2) -> list:
+    """Aggregate contiguous closed 15m klines into rolling 1H bars aligned to phase (:00=0, :30=2)."""
+    if not bars_15m or len(bars_15m) < 4:
+        return []
+    by_ts = {int(b[0]): b for b in bars_15m}
+    rolling_1h = []
+    for t0 in sorted(by_ts.keys()):
+        if ((t0 % 3600000) // 900000) != phase:
+            continue
+        b0 = by_ts.get(t0)
+        b1 = by_ts.get(t0 + 900000)
+        b2 = by_ts.get(t0 + 1800000)
+        b3 = by_ts.get(t0 + 2700000)
+        if not (b0 and b1 and b2 and b3):
+            continue
+        row = [
+            t0,
+            b0[1],
+            max(b0[2], b1[2], b2[2], b3[2]),
+            min(b0[3], b1[3], b2[3], b3[3]),
+            b3[4],
+        ]
+        for idx in range(5, len(b0)):
+            row.append(b0[idx] + b1[idx] + b2[idx] + b3[idx])
+        rolling_1h.append(row)
+    return rolling_1h
+
+
+def _fetch_closed_rolling_1h_at_30(symbol: str, limit: int = 600, cutoff_now_ms: int = None):
+    """Fetch closed 15m klines and aggregate rolling 1H/4H indicators ending at the latest :30 UTC mark."""
+    import requests as _req
+    global _QE_1H_CACHE
+    _QE_1H_CACHE = getattr(sys, "_qe_1h_cache", {})
+    sys._qe_1h_cache = _QE_1H_CACHE
+
+    now_ms = int(cutoff_now_ms) if cutoff_now_ms else int(time.time() * 1000)
+    last_half_close = (now_ms // 1800000) * 1800000
+    if (last_half_close % 3600000) != 1800000:
+        last_half_close -= 1800000
+    last_closed_open = last_half_close - 3600000
+
+    cached = _QE_1H_CACHE.get(symbol)
+    if cached and cached.get("hour_open") == last_closed_open:
+        return cached["ind_1h"], cached["ind_4h"]
+
+    raw_chunks = []
+    end_ms = now_ms
+    for _ in range(2):  # 2x 1000 x 15m = up to 2000 bars (~500 1H = ~125 4H bars)
+        chunk = None
+        for base_url in (
+            "https://data-api.binance.vision/api/v3/klines",
+            "https://api.binance.com/api/v3/klines",
+        ):
+            try:
+                r = _req.get(
+                    base_url,
+                    params={"symbol": symbol, "interval": "15m", "limit": 1000, "endTime": end_ms},
+                    timeout=5,
+                )
+                if r.status_code == 200:
+                    data = r.json()
+                    if isinstance(data, list) and data:
+                        chunk = data
+                        break
+            except Exception:
+                continue
+        if not chunk:
+            break
+        raw_chunks.extend(chunk)
+        first_open = int(chunk[0][0])
+        if len(chunk) < 1000 or first_open <= 0:
+            break
+        end_ms = first_open - 1
+
+    if raw_chunks:
+        unique_raw = sorted({int(k[0]): k for k in raw_chunks}.values(), key=lambda x: int(x[0]))
+        bars_15m = quant_edge_engine.parse_binance_klines(
+            unique_raw, only_closed=True, interval_ms=900000, now_ms=now_ms
+        )
+        bars_1h = _aggregate_rolling_1h_from_15m(bars_15m, phase=2)
+        if bars_1h and int(bars_1h[-1][0]) >= last_closed_open and len(bars_1h) >= 220:
+            ind_1h = quant_edge_engine.build_indicators(bars_1h)
+            bars_4h = quant_edge_engine.resample_1h_to_4h(bars_1h, require_complete_4h=True)
+            ind_4h = quant_edge_engine.build_indicators(bars_4h)
+            if ind_1h and ind_4h and len(ind_4h.get("c", [])) >= 50:
+                _QE_1H_CACHE[symbol] = {"hour_open": last_closed_open, "ind_1h": ind_1h, "ind_4h": ind_4h}
+                return ind_1h, ind_4h
+    return None, None
+
+
+def _fetch_closed_signal_klines(symbol: str, limit: int = 600, cutoff_now_ms: int = None):
+    """Dispatch closed :00 1H klines (minutes 00-29) or rolling :30 1H/4H klines (minutes 30-59 UTC)."""
+    now_ms = int(cutoff_now_ms) if cutoff_now_ms else int(time.time() * 1000)
+    if (now_ms % 3600000) >= 1800000:
+        return _fetch_closed_rolling_1h_at_30(symbol, limit=limit, cutoff_now_ms=now_ms)
+    return _fetch_closed_1h_klines(symbol, limit=limit, cutoff_now_ms=now_ms)
+
+
 def _fetch_closed_1h_klines(symbol: str, limit: int = 600, cutoff_now_ms: int = None):
     """Fetch closed 1H Binance klines pinned to a uniform cycle cutoff bar across all symbols."""
     import requests as _req
@@ -383,7 +482,8 @@ def run_infinite_trading_matrix_cycle():
             #   Si Futures no está habilitado en el API key -> Preserva 100% USDT seguro en bear!
             # ═══════════════════════════════════════════════════════════════════
             cycle_now_ms = int(time.time() * 1000)
-            btc_1h_ind, btc_4h_ind = _fetch_closed_1h_klines("BTCUSDT", limit=600, cutoff_now_ms=cycle_now_ms)
+            is_half_hour_close = (cycle_now_ms % 3600000) >= 1800000
+            btc_1h_ind, btc_4h_ind = _fetch_closed_signal_klines("BTCUSDT", limit=600, cutoff_now_ms=cycle_now_ms)
             macro_qe = quant_edge_engine.detect_macro_regime(btc_1h_ind, btc_4h_ind)
             allow_short_live = api_connector.is_futures_trading_enabled()
             cd_map_real = real_st_check.get("_symbol_side_cooldown", {}) if isinstance(real_st_check, dict) else {}
@@ -416,7 +516,7 @@ def run_infinite_trading_matrix_cycle():
             qe_ind_map = {}
             try:
                 with concurrent.futures.ThreadPoolExecutor(max_workers=12) as qe_ex:
-                    fut_map = {qe_ex.submit(_fetch_closed_1h_klines, s, 600, cycle_now_ms): s for s in qe_eligible_syms}
+                    fut_map = {qe_ex.submit(_fetch_closed_signal_klines, s, 600, cycle_now_ms): s for s in qe_eligible_syms}
                     for fut in concurrent.futures.as_completed(fut_map):
                         sym_k = fut_map[fut]
                         try:
@@ -454,10 +554,12 @@ def run_infinite_trading_matrix_cycle():
                     )
                     if qe_sig is None:
                         diag_reasons.append(f"SIN_SETUP_{macro_qe['regime']}")
+                    elif is_half_hour_close and qe_sig["side"] != "SHORT":
+                        continue
                     elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(
                         csym,
                         collateral_usd=(max(0.0, avail_fut_collat - 0.05) if avail_fut_collat > 0 else None),
-                        leverage=2,
+                        leverage=3,
                     ):
                         diag_reasons.append(f"SIN_CONTRATO_FUTURES({csym})")
                     else:
@@ -586,7 +688,7 @@ def run_infinite_trading_matrix_cycle():
 
             try:
                 vpath = os.path.join(os.path.dirname(__file__), "latest_ai_verdict.json")
-                hour_sig = (int(cycle_now_ms // 3600000), macro_qe["regime"], winner_sym, gemini_res.get("action", "HOLD"), bool(gemini_res.get("approved", False)), len(valid_base_candidates))
+                hour_sig = (int(cycle_now_ms // 1800000), macro_qe["regime"], winner_sym, gemini_res.get("action", "HOLD"), bool(gemini_res.get("approved", False)), len(valid_base_candidates))
                 prev_sig = getattr(run_infinite_trading_matrix_cycle, "_last_verdict_sig", None)
                 stale_verdict = (not os.path.exists(vpath)) or ((time.time() - os.path.getmtime(vpath)) >= 900.0)
                 if bool(gemini_res.get("approved")) or winner_sym != "NONE" or hour_sig != prev_sig or stale_verdict:

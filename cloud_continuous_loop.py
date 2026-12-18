@@ -21,7 +21,7 @@ def get_loop_interval():
             return 60, 240  # 1 minute interval, 240 cycles (4 hours)
     except Exception:
         pass
-    return 120, 120  # 2 minute interval, 120 cycles (4 hours)
+    return 120, 360  # 2 minute interval; 360 cycle cap ensures wall-clock 225m deadline controls exit cleanly
 
 def sleep_until_next_boundary(interval_secs=60):
     """Calculates sleep time so every cycle aligns to clean clock intervals (every 1 min or 2 min)."""

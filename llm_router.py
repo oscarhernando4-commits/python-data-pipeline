@@ -329,19 +329,19 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
             "reasoning": "Lista de candidatos vacía. 100% liquidez protegida en USDT."
         }
 
-    # 1H Verdict Cache: evitar repetir consultas de flujo/prompt/Gemini sobre los mismos finalistas del mismo cierre 1H
+    # 30M Verdict Cache: evitar repetir consultas de flujo/prompt/Gemini sobre los mismos finalistas del mismo cierre :00/:30
     verdict_cache = getattr(sys, "_gemini_verdict_cache", {})
     sys._gemini_verdict_cache = verdict_cache
-    hour_bucket = int(time.time() // 3600)
+    half_hour_bucket = int(time.time() // 1800)
     cand_sig = (
-        hour_bucket,
+        half_hour_bucket,
         tuple(
             (str(c.get("symbol", "")), str(c.get("suggested_action") or c.get("quant_edge", {}).get("side", "")))
             for c in candidates_data_list[:5]
         ),
     )
     cached_entry = verdict_cache.get(cand_sig)
-    if cached_entry and (time.time() - cached_entry.get("ts", 0.0)) < 3500.0:
+    if cached_entry and (time.time() - cached_entry.get("ts", 0.0)) < 1750.0:
         print(f"⚡ [GEMINI CACHE 1H] Reutilizando dictamen online validado para {[c.get('symbol') for c in candidates_data_list[:3]]} (0ms).", flush=True)
         return cached_entry["verdict"]
 

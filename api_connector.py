@@ -2341,8 +2341,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     pass
 
                 if cand_side == "SHORT":
-                    if (usdt_free * 0.98 * 2.0) < 5.20:
-                        print(f"  ⚠️ [PRE-FLIGHT FUTURES] Colateral ${usdt_free:.2f} USDT insuficiente para mínimo $5.20 a 2x. Operación omitida.")
+                    _fut_lev = 3
+                    if (usdt_free * 0.98 * float(_fut_lev)) < 5.20:
+                        print(f"  ⚠️ [PRE-FLIGHT FUTURES] Colateral ${usdt_free:.2f} USDT insuficiente para mínimo $5.20 a {_fut_lev}x. Operación omitida.")
                         continue
                 elif usdt_free < 5.10:
                     print(f"  ⚠️ [PRE-FLIGHT] Saldo libre ${usdt_free:.2f} USDT < $5.10 mínimo Binance. Operación omitida.")
@@ -2360,8 +2361,8 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     if not is_futures_trading_enabled():
                         print(f"  🛡️ [FUTURES DESHABILITADO] {cand_sym} SHORT omitido: cuenta sin permisos USD-M Futures. Capital USDT preservado en Spot.")
                         continue
-                    print(f"🚀 [ORDEN FUTUROS SHORT 2x ISOLATED] Abriendo SHORT en {cand_sym} con colateral ${usdt_free:.2f} USDT...")
-                    sh_res = execute_real_futures_market_short(cand_sym, usdt_free, leverage=2, sl_pct=sl_pct_q, tp_pct=tp_pct_q)
+                    print(f"🚀 [ORDEN FUTUROS SHORT {_fut_lev}x ISOLATED] Abriendo SHORT en {cand_sym} con colateral ${usdt_free:.2f} USDT...")
+                    sh_res = execute_real_futures_market_short(cand_sym, usdt_free, leverage=_fut_lev, sl_pct=sl_pct_q, tp_pct=tp_pct_q)
                     if isinstance(sh_res, dict) and ("orderId" in sh_res or sh_res.get("status") == "FILLED"):
                         time.sleep(0.5)
                         _fut_match = resolve_futures_symbol(cand_sym)
@@ -2371,13 +2372,13 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                         if actual_ep <= 0:
                             actual_ep = float(sh_res.get("avgPrice") or sh_res.get("_fallback_price") or cand_price)
                         if actual_qty <= 0:
-                            actual_qty = float(sh_res.get("executedQty") or sh_res.get("_fallback_qty") or round((usdt_free * 2.0) / actual_ep, 4))
+                            actual_qty = float(sh_res.get("executedQty") or sh_res.get("_fallback_qty") or round((usdt_free * float(_fut_lev)) / actual_ep, 4))
                         state["position"] = {
                             "symbol": cand_sym,
                             "entry_price": actual_ep,
                             "cost_usd": round(actual_qty * actual_ep, 2),
                             "collateral_usd": round(usdt_free, 2),
-                            "leverage": int(sh_res.get("_leverage", 2)),
+                            "leverage": int(sh_res.get("_leverage", _fut_lev)),
                             "side": "SHORT",
                             "setup": setup_q,
                             "quantity": actual_qty,
