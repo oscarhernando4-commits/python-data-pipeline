@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-20 00:00:11",
+  "timestamp": "2026-12-20 00:16:00",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -590,6 +590,21 @@
       "vol_surge": 0.43,
       "trade_quality": "B_TREND",
       "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "TRXUSDT",
+      "score": 75,
+      "price": 0.2833,
+      "rsi_1m": 60.5,
+      "rsi_2m": 60.5,
+      "rsi_5m": 60.5,
+      "rsi_15m": 60.5,
+      "rsi_1h": 60.5,
+      "fii_score": 40,
+      "vol_surge_1m": 1.34,
+      "vol_surge": 1.34,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BULLISH"
     },
     {
       "symbol": "ZECUSDT",
