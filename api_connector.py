@@ -1160,6 +1160,87 @@ def get_exact_real_entry_price(symbol):
         print(f"Error fetching exact trades for {symbol}: {e}")
     return None, None, None
 
+def _adopt_orphan_futures_short(orphan_pos: dict, state: dict):
+    """Auto-adopt an unmonitored open Futures SHORT and ensure exchange SL/TP algo orders exist."""
+    fut_s = str(orphan_pos.get("symbol", "")).upper().strip()
+    if fut_s.startswith("1000") and fut_s[4:] in _FUTURES_1000_ALIASES:
+        sym = fut_s[4:]
+    else:
+        sym = fut_s
+    entry_p = float(orphan_pos.get("entryPrice", 0.0) or 0.0)
+    qty = abs(float(orphan_pos.get("positionAmt", 0.0) or 0.0))
+    if not sym or entry_p <= 0 or qty <= 0:
+        return False
+
+    mark_p = float(orphan_pos.get("markPrice") or 0.0)
+    best_p = min(entry_p, mark_p) if mark_p > 0 else entry_p
+    lev = max(1, int(float(orphan_pos.get("leverage", 3) or 3)))
+    collat = float(orphan_pos.get("isolatedMargin") or orphan_pos.get("isolatedWallet") or (qty * entry_p / lev))
+    entry_ms = int(orphan_pos.get("updateTime") or int(time.time() * 1000))
+    pos_side = str(orphan_pos.get("positionSide") or "BOTH").upper()
+
+    price_fmt = lambda p: f"${p:.8f}" if p < 0.01 else f"${p:.4f}"
+    state["position"] = {
+        "symbol": sym,
+        "_best_symbol": sym,
+        "entry_price": entry_p,
+        "highest_price": best_p,
+        "quantity": qty,
+        "cost_usd": round(qty * entry_p, 2),
+        "collateral_usd": round(collat, 2),
+        "leverage": lev,
+        "side": "SHORT",
+        "setup": "BEAR_SHORT",
+        "phase": 1,
+        "initial_sl_pct": -1.8,
+        "target_tp_pct": 3.2,
+        "max_hold_hours": 8.0,
+        "atr_pct_1h": 1.0,
+        "atr_pct_15m": 1.0,
+        "entry_time_ms": entry_ms,
+        "btc_entry_price": get_symbol_price("BTCUSDT", is_futures=False) or 0.0,
+    }
+    state["status"] = f"🔴 En Vivo SHORT ({sym} @ {price_fmt(entry_p)}) [Auto-Adoptada]"
+    print(
+        f"🎯 [AUTO-ADOPCIÓN FUTUROS] Posición SHORT huérfana detectada: {sym} ({fut_s}) "
+        f"| qty={qty} @ {price_fmt(entry_p)} | lev={lev}x | colateral~${collat:.2f} USD.",
+        flush=True,
+    )
+
+    # Best-effort check: ensure exchange safety SL/TP algo orders exist
+    try:
+        oa_res = _futures_signed_request("GET", "/fapi/v1/openAlgoOrders", {"symbol": fut_s})
+        existing_algos = oa_res.json() if (oa_res is not None and oa_res.status_code == 200) else None
+        if isinstance(existing_algos, list) and len(existing_algos) == 0:
+            sym_map = _get_futures_exchange_info()
+            sym_info = sym_map.get(fut_s) or {}
+            _, _, tick_str, _ = _extract_futures_symbol_filters(sym_info)
+            sl_str = _quantize_by_step(entry_p * (1.0 + 0.018 * 1.15), tick_str)
+            tp_str = _quantize_by_step(entry_p * (1.0 - 0.032), tick_str)
+            for lbl, stop_str, o_type in (("SL", sl_str, "STOP_MARKET"), ("TP", tp_str, "TAKE_PROFIT_MARKET")):
+                algo_params = {
+                    "algoType": "CONDITIONAL",
+                    "symbol": fut_s,
+                    "side": "BUY",
+                    "type": o_type,
+                    "triggerPrice": stop_str,
+                    "closePosition": "true",
+                    "workingType": "MARK_PRICE",
+                }
+                if pos_side == "SHORT":
+                    algo_params["positionSide"] = "SHORT"
+                sr = _futures_signed_request("POST", "/fapi/v1/algoOrder", algo_params)
+                sj = sr.json() if sr is not None else {}
+                cid = (sj.get("algoId") or sj.get("orderId")) if isinstance(sj, dict) else None
+                if sr is not None and sr.status_code == 200 and cid:
+                    print(f"  ✅ [AUTO-ADOPCIÓN {lbl}] Orden de seguridad creada en {fut_s} (id={cid}, trigger={stop_str}).", flush=True)
+                else:
+                    print(f"  ⚠️ [AUTO-ADOPCIÓN {lbl}] No se pudo crear orden en {fut_s}: {sj}", flush=True)
+    except Exception as _ae:
+        print(f"  ⚠️ [AUTO-ADOPCIÓN SL/TP] Nota verificación en {fut_s}: {_ae}", flush=True)
+    return True
+
+
 def diagnose_full_spot_wallet():
     """
     60-MINUTE COMPREHENSIVE SPOT WALLET DIAGNOSIS (via Fixie Proxy).
@@ -1260,7 +1341,7 @@ def diagnose_full_spot_wallet():
             state["status"] = f"🔵 En Vivo LONG ({primary['symbol']} @ {price_fmt(final_entry)})"
             print(f"🎯 [AUTO-ADOPCIÓN EXACTA] Posición en {primary['symbol']} adoptada con precio real Binance: {price_fmt(final_entry)} (Costo: ${final_cost} USD).")
     else:
-        # Check open Futures SHORT if enabled before clearing (verify HTTP 200 before auto-clear)
+        # Check open Futures SHORT if enabled (verify HTTP 200 before auto-clear; auto-adopt orphans)
         if current_pos and current_pos.get("side") == "SHORT":
             try:
                 if is_futures_trading_enabled():
@@ -1277,8 +1358,30 @@ def diagnose_full_spot_wallet():
                             if not still_short:
                                 print(f"🧹 [AUTO-LIMPIEZA FUTUROS] SHORT en {_pos_sym} ({_fut_sym_chk}) ya cerrado en Binance Futures. Cancelando órdenes residuales y barriendo USDT...")
                                 _cleanup_futures_symbol_and_sweep(_fut_sym_chk)
-                                state["position"] = None
-                                state["status"] = "🟦 Buscando Entrada A+"
+                                other_shorts = [
+                                    p for p in f_pos_list
+                                    if float(p.get("positionAmt", 0) or 0) < 0 and float(p.get("entryPrice", 0) or 0) > 0
+                                ]
+                                if other_shorts:
+                                    _adopt_orphan_futures_short(other_shorts[0], state)
+                                else:
+                                    state["position"] = None
+                                    state["status"] = "🟦 Buscando Entrada A+"
+            except Exception:
+                pass
+        elif current_pos is None:
+            try:
+                if is_futures_trading_enabled():
+                    p_res = _signed_request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v2/positionRisk", timeout=10)
+                    if p_res is not None and p_res.status_code == 200:
+                        f_pos_list = p_res.json()
+                        if isinstance(f_pos_list, list):
+                            open_shorts = [
+                                p for p in f_pos_list
+                                if float(p.get("positionAmt", 0) or 0) < 0 and float(p.get("entryPrice", 0) or 0) > 0
+                            ]
+                            if open_shorts:
+                                _adopt_orphan_futures_short(open_shorts[0], state)
             except Exception:
                 pass
         # If we thought we had a LONG position but no non-stable crypto >= $4 USD exists in wallet
@@ -1548,23 +1651,39 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     except Exception as e:
         return {"error": f"Pre-flight Futures validation failed for {symbol}: {e}"}
 
-    # 0. Ensure collateral is in Futures wallet (Auto-transfer from Spot only after passing filters)
+    # Single-position lock: refuse opening a parallel SHORT if ANY Futures position is already open
+    try:
+        pos_chk_res = _futures_signed_request("GET", "/fapi/v2/positionRisk", {})
+        if pos_chk_res is not None and pos_chk_res.status_code == 200:
+            pos_chk_list = pos_chk_res.json()
+            if isinstance(pos_chk_list, list):
+                existing_open = next((p for p in pos_chk_list if abs(float(p.get("positionAmt", 0.0) or 0.0)) > 0.0), None)
+                if existing_open:
+                    existing_sym = existing_open.get("symbol", "UNKNOWN")
+                    print(f"🛑 [LOCK 1-POSICIÓN] Ya existe posición abierta en Futuros ({existing_sym}). Rechazando SHORT paralelo en {fut_sym}.")
+                    return {"error": f"Active Futures position already open ({existing_sym}) — refusing parallel SHORT"}
+    except Exception:
+        pass
+
+    # 0. Transfer only exact quantized margin (+ $0.25 buffer, capped at clean_collateral + $0.15)
+    exact_margin_needed = min(clean_collateral, round(notional / lev, 2))
+    target_fut_bal = min(clean_collateral + 0.15, round(exact_margin_needed + 0.25, 2))
     tr_res = None
     try:
         f_balance = get_real_futures_usdt_balance()
-        amount_needed = (clean_collateral + 0.15) - f_balance
+        amount_needed = target_fut_bal - f_balance
         if amount_needed > 0.25:
             tr_res = transfer_usdt(amount_needed, to_futures=True)
             time.sleep(0.5)
     except Exception as e:
         print(f"Error checking futures balance before transfer: {e}")
-        tr_res = transfer_usdt(clean_collateral + 0.15, to_futures=True)
+        tr_res = transfer_usdt(target_fut_bal, to_futures=True)
 
     if isinstance(tr_res, dict) and tr_res.get("code") in (-1002, -2015):
         _trip_futures_permission_cooldown(f"Transfer rejected: {tr_res}")
         return {"error": f"Transfer permission rejected: {tr_res}", "code": tr_res.get("code")}
     if isinstance(tr_res, dict) and ("error" in tr_res or ("code" in tr_res and "tranId" not in tr_res)):
-        if get_real_futures_usdt_balance() < clean_collateral:
+        if get_real_futures_usdt_balance() < exact_margin_needed:
             return {"error": f"Futures collateral transfer failed: {tr_res}"}
 
     # 1. Force Isolated Margin & Leverage (fail-closed if leverage/margin setup fails; sweep back on error)
@@ -1657,6 +1776,19 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
                 print(f"  ⚠️ Futures {sl_tp_type} safety order RECHAZADO (HTTP {getattr(sl_tp_res, 'status_code', '?')}): {sl_tp_json}")
         except Exception as e:
             print(f"  ⚠️ Futures {sl_tp_type} order failed: {e}")
+
+    # 5. Sweep unused surplus USDT (>= $0.50) back to Spot immediately so no idle margin remains
+    try:
+        import math as _m_surplus
+        time.sleep(0.3)
+        rem_fut_free = get_real_futures_usdt_balance()
+        if rem_fut_free >= 0.50:
+            surplus_usd = _m_surplus.floor((rem_fut_free - 0.10) * 100.0) / 100.0
+            if surplus_usd >= 0.40:
+                print(f"🔄 [SURPLUS SWEEP] Devolviendo excedente libre ${surplus_usd:.2f} USDT de Futuros a Spot.")
+                transfer_usdt(surplus_usd, to_futures=False)
+    except Exception as _se:
+        print(f"  ⚠️ Surplus sweep note: {_se}")
 
     entry_data["_leverage"] = lev
     entry_data["_collateral_usd"] = clean_collateral
