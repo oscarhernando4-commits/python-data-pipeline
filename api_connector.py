@@ -302,6 +302,11 @@ FAPI_MIRRORS = [
     "https://fapi2.binance.com",
     "https://fapi3.binance.com",
 ]
+_PUBLIC_HTTP_SESSION = requests.Session()
+_DIRECT_FAPI_BLOCKED_UNTIL = 0.0
+_FUTURES_BASIS_CACHE = {}
+_FUTURES_1M_EXTREMUM_CACHE = {}
+MAX_NEGATIVE_FUNDING_SHORT = -0.0004  # -0.04% / 8h anti-squeeze threshold
 
 
 def _quantize_by_step(value, step_str: str) -> str:
@@ -734,23 +739,133 @@ def get_real_futures_usdt_balance():
         return 0.0
     return sum([float(a["availableBalance"]) for a in assets if a["asset"] == "USDT"])
 
+def get_futures_premium_index(symbol: str, max_age_secs: float = 45.0) -> dict:
+    """Fetch USD-M Futures markPrice, indexPrice, basis_ratio, and lastFundingRate with 451 memoization."""
+    global _DIRECT_FAPI_BLOCKED_UNTIL
+    fut_sym = resolve_futures_symbol(symbol)
+    now = time.time()
+    cached = _FUTURES_BASIS_CACHE.get(fut_sym)
+    if cached and (now - cached.get("ts", 0.0)) < max_age_secs:
+        return cached
+
+    data = None
+    if now >= _DIRECT_FAPI_BLOCKED_UNTIL:
+        try:
+            res = _PUBLIC_HTTP_SESSION.get(
+                "https://fapi.binance.com/fapi/v1/premiumIndex",
+                params={"symbol": fut_sym},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=2.5,
+            )
+            if res.status_code == 451:
+                _DIRECT_FAPI_BLOCKED_UNTIL = now + 3600.0
+            elif res.status_code == 200 and isinstance(res.json(), dict):
+                data = res.json()
+        except Exception:
+            pass
+
+    if data is None and get_execution_mode() == "cloud":
+        try:
+            res = _request_with_fixie_retry(
+                "GET",
+                "https://fapi.binance.com/fapi/v1/premiumIndex",
+                params={"symbol": fut_sym},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=3.5,
+                max_proxy_tries=2,
+            )
+            if res is not None and res.status_code == 200 and isinstance(res.json(), dict):
+                data = res.json()
+        except Exception:
+            pass
+
+    if isinstance(data, dict) and float(data.get("markPrice") or 0.0) > 0:
+        mark_p = float(data.get("markPrice", 0.0))
+        idx_p = float(data.get("indexPrice") or mark_p)
+        raw_ratio = (mark_p / idx_p) if idx_p > 0 else 1.0
+        basis_ratio = max(0.985, min(1.015, raw_ratio))
+        fr_val = float(data.get("lastFundingRate", 0.0) or 0.0)
+        entry = {
+            "ts": now,
+            "symbol": fut_sym,
+            "mark_price": mark_p,
+            "index_price": idx_p,
+            "basis_ratio": basis_ratio,
+            "last_funding_rate": fr_val,
+        }
+        _FUTURES_BASIS_CACHE[fut_sym] = entry
+        return entry
+
+    if cached:
+        # Backoff 15s on transient failure so 1s heartbeat never hammers proxy
+        stale_copy = dict(cached, ts=now - max(0.0, max_age_secs - 15.0))
+        _FUTURES_BASIS_CACHE[fut_sym] = stale_copy
+        return stale_copy
+    _FUTURES_BASIS_CACHE[fut_sym] = {"ts": now - max(0.0, max_age_secs - 15.0), "basis_ratio": 1.0}
+    return _FUTURES_BASIS_CACHE[fut_sym]
+
+
 def get_symbol_price(symbol, is_futures=False):
     """
-    Ultra-resilient live price fetcher querying Futures mirrors (fapi, with 1000* alias support)
-    when is_futures=True and Spot data-api/mirrors otherwise, avoiding Spot/Futures scale divergence.
+    Ultra-resilient live price fetcher querying Futures fapi directly when unblocked, or
+    sub-50ms keep-alive Spot mirror calibrated by 60s Futures mark/index basis when US 451-blocked.
     """
-    endpoints = []
+    global _DIRECT_FAPI_BLOCKED_UNTIL
+    now = time.time()
     if is_futures:
         fut_sym = resolve_futures_symbol(symbol)
-        endpoints.extend(f"{m}/fapi/v1/ticker/price?symbol={fut_sym}" for m in FAPI_MIRRORS)
-        if fut_sym == str(symbol).upper().strip():
-            endpoints.extend(f"{m}/api/v3/ticker/price?symbol={symbol}" for m in SPOT_PUBLIC_MIRRORS)
-    else:
-        endpoints.extend(f"{m}/api/v3/ticker/price?symbol={symbol}" for m in SPOT_PUBLIC_MIRRORS)
+        if now >= _DIRECT_FAPI_BLOCKED_UNTIL:
+            for m in FAPI_MIRRORS:
+                try:
+                    res = _PUBLIC_HTTP_SESSION.get(
+                        f"{m}/fapi/v1/ticker/price",
+                        params={"symbol": fut_sym},
+                        headers={"User-Agent": "Mozilla/5.0"},
+                        timeout=2.0,
+                    )
+                    if res.status_code == 451:
+                        _DIRECT_FAPI_BLOCKED_UNTIL = now + 3600.0
+                        break
+                    if res.status_code == 200:
+                        p = float(res.json().get("price", 0))
+                        if p > 0:
+                            return p
+                except Exception:
+                    continue
 
-    for url in endpoints:
+        if fut_sym != str(symbol).upper().strip():
+            prem = get_futures_premium_index(symbol, max_age_secs=5.0)
+            if float(prem.get("mark_price") or 0.0) > 0:
+                return float(prem["mark_price"])
+
+        prem = get_futures_premium_index(symbol, max_age_secs=60.0)
+        basis_ratio = float(prem.get("basis_ratio", 1.0) or 1.0)
+        for m in SPOT_PUBLIC_MIRRORS:
+            try:
+                res = _PUBLIC_HTTP_SESSION.get(
+                    f"{m}/api/v3/ticker/price",
+                    params={"symbol": symbol},
+                    headers={"User-Agent": "Mozilla/5.0"},
+                    timeout=2.0,
+                )
+                if res.status_code == 200:
+                    p = float(res.json().get("price", 0))
+                    if p > 0:
+                        return round(p * basis_ratio, 8)
+            except Exception:
+                continue
+        if float(prem.get("mark_price") or 0.0) > 0:
+            return float(prem["mark_price"])
+        return None
+
+    for m in SPOT_PUBLIC_MIRRORS:
         try:
-            res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=3)
+            res = _PUBLIC_HTTP_SESSION.get(
+                f"{m}/api/v3/ticker/price",
+                params={"symbol": symbol},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=2.5,
+            )
             if res.status_code == 200:
                 p = float(res.json().get("price", 0))
                 if p > 0:
@@ -787,21 +902,33 @@ def get_recent_kline_high(symbol, limit=5, start_time_ms=None):
 
 def get_klines(symbol: str, interval: str = "5m", limit: int = 3, is_futures: bool = False) -> list:
     """
-    Fetches raw OHLCV kline data from Binance public mirrors (Futures fapi with 1000* alias when is_futures=True).
+    Fetches raw OHLCV kline data from Binance public mirrors (memoizing HTTP 451 on US runners to avoid 4s stalls).
     """
-    mirrors = []
-    req_sym = symbol
+    global _DIRECT_FAPI_BLOCKED_UNTIL
+    now = time.time()
     if is_futures:
         req_sym = resolve_futures_symbol(symbol)
-        mirrors.extend(f"{m}/fapi/v1/klines" for m in FAPI_MIRRORS)
-        if req_sym == str(symbol).upper().strip():
-            mirrors.extend(f"{m}/api/v3/klines" for m in SPOT_PUBLIC_MIRRORS)
-    else:
-        mirrors.extend(f"{m}/api/v3/klines" for m in SPOT_PUBLIC_MIRRORS)
-    params = {"symbol": req_sym, "interval": interval, "limit": limit}
-    for url in mirrors:
+        if now >= _DIRECT_FAPI_BLOCKED_UNTIL:
+            params_f = {"symbol": req_sym, "interval": interval, "limit": limit}
+            for m in FAPI_MIRRORS:
+                try:
+                    res = _PUBLIC_HTTP_SESSION.get(f"{m}/fapi/v1/klines", params=params_f, timeout=2.5)
+                    if res.status_code == 451:
+                        _DIRECT_FAPI_BLOCKED_UNTIL = now + 3600.0
+                        break
+                    if res.status_code == 200:
+                        data = res.json()
+                        if isinstance(data, list) and len(data) > 0:
+                            return data
+                except Exception:
+                    continue
+        if req_sym != str(symbol).upper().strip():
+            return []
+
+    params = {"symbol": symbol, "interval": interval, "limit": limit}
+    for m in SPOT_PUBLIC_MIRRORS:
         try:
-            res = requests.get(url, params=params, timeout=4)
+            res = _PUBLIC_HTTP_SESSION.get(f"{m}/api/v3/klines", params=params, timeout=3.0)
             if res.status_code == 200:
                 data = res.json()
                 if isinstance(data, list) and len(data) > 0:
@@ -1608,14 +1735,24 @@ def quick_position_heartbeat():
 
         entry_time_ms = pos.get("entry_time_ms", 0)
         if is_short:
-            # For SHORT, best favorable price is the lowest Futures price since entry
+            # For SHORT, best favorable price is the lowest Futures price since entry (throttled 10s kline check)
             kline_extremum = entry
             try:
-                kl_1m = get_klines(sym, "1m", 5, is_futures=True)
-                if kl_1m:
-                    lo_list = [float(k[3]) for k in kl_1m if int(k[0]) >= entry_time_ms - 60000]
-                    if lo_list:
-                        kline_extremum = min(lo_list)
+                now_hb = time.time()
+                ext_c = _FUTURES_1M_EXTREMUM_CACHE.get(sym)
+                if ext_c and ext_c.get("entry_ms") == entry_time_ms and (now_hb - ext_c.get("ts", 0.0)) < 10.0:
+                    kline_extremum = float(ext_c.get("low", entry))
+                else:
+                    used_direct_fapi = now_hb >= _DIRECT_FAPI_BLOCKED_UNTIL
+                    kl_1m = get_klines(sym, "1m", 5, is_futures=True)
+                    if kl_1m:
+                        b_ratio = 1.0
+                        if not used_direct_fapi or time.time() < _DIRECT_FAPI_BLOCKED_UNTIL:
+                            b_ratio = float(_FUTURES_BASIS_CACHE.get(resolve_futures_symbol(sym), {}).get("basis_ratio", 1.0) or 1.0)
+                        lo_list = [float(k[3]) * b_ratio for k in kl_1m if int(k[0]) >= entry_time_ms - 60000]
+                        if lo_list:
+                            kline_extremum = min(lo_list)
+                            _FUTURES_1M_EXTREMUM_CACHE[sym] = {"ts": now_hb, "low": kline_extremum, "entry_ms": entry_time_ms}
             except Exception:
                 pass
             prev_best = pos.get("highest_price", entry)
@@ -1691,6 +1828,9 @@ def quick_position_heartbeat():
 
             if is_short and close_res.get("status") == "ALREADY_CLOSED_EXCHANGE":
                 current_price = _get_last_futures_close_price(sym, current_price)
+                current_pnl_pct = ((entry - current_price) / entry) * 100.0
+            elif is_short and float(close_res.get("avgPrice") or 0.0) > 0:
+                current_price = float(close_res["avgPrice"])
                 current_pnl_pct = ((entry - current_price) / entry) * 100.0
 
             has_bnb = float(state.get("_cached_bnb_usd", 0.0)) >= 0.05
@@ -1962,6 +2102,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 if isinstance(res_json, dict) and ("orderId" in res_json or res_json.get("status") in ("FILLED", "ALREADY_CLOSED_EXCHANGE")):
                     if is_short_pos and res_json.get("status") == "ALREADY_CLOSED_EXCHANGE":
                         active_current_price = _get_last_futures_close_price(active_symbol, active_current_price)
+                        pnl_pct = ((entry - active_current_price) / entry * 100.0)
+                    elif is_short_pos and float(res_json.get("avgPrice") or 0.0) > 0:
+                        active_current_price = float(res_json["avgPrice"])
                         pnl_pct = ((entry - active_current_price) / entry * 100.0)
                     has_bnb = float(state.get("_cached_bnb_usd", 0.0)) >= 0.05
                     net_pnl_pct, fee_pct = _qee.compute_net_pnl_after_fees(pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_short_pos)
@@ -2318,6 +2461,20 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 if side_vol < 8000.0 and spread_now > 0.15:
                     print(f"  ⛔ [{cand_sym}] Liquidez delgada (Bids=${bid_vol:,.0f} / Asks=${ask_vol:,.0f}).")
                     continue
+
+                # Escudo Anti-Squeeze: bloquear SHORT en contratos con funding rate negativo extremo (crowded shorts)
+                if cand_side == "SHORT":
+                    try:
+                        _prem_chk = get_futures_premium_index(cand_sym, max_age_secs=15.0)
+                        _fr_now = _prem_chk.get("last_funding_rate") if isinstance(_prem_chk, dict) else None
+                        if _fr_now is not None and float(_fr_now) <= MAX_NEGATIVE_FUNDING_SHORT:
+                            print(
+                                f"  ⛔ [{cand_sym}] Veto Anti-Squeeze Funding Negativo "
+                                f"({float(_fr_now)*100.0:+.4f}% <= {MAX_NEGATIVE_FUNDING_SHORT*100.0:+.4f}% / 8h): contrato saturado de shorts."
+                            )
+                            continue
+                    except Exception:
+                        pass
 
                 # Proteger Spot LONG ante caída instantánea 1M de BTC
                 if cand_side == "LONG":

@@ -292,6 +292,14 @@ def compute_trade_exit_decision(
     elif elapsed_minutes >= eff_max_h * 60.0:
         should_exit = True
         reason = f"Time-Stop {eff_max_h:.0f}h (Actual {current_pnl_pct:+.2f}%)"
+    elif (
+        setup == "BEAR_SHORT"
+        and elapsed_minutes >= min(360.0, eff_max_h * 60.0)
+        and highest_pnl_pct < 0.60
+        and current_pnl_pct <= -0.50
+    ):
+        should_exit = True
+        reason = f"Stagnation-Stop 6h (Cima +{highest_pnl_pct:.2f}%, Actual {current_pnl_pct:+.2f}%)"
 
     return {
         "should_exit": should_exit,
@@ -512,7 +520,7 @@ def evaluate_asset_signal(
                 and rs8 <= -0.010
             ):
                 ex = compute_trade_exit_decision(0.0, 0.0, atr, 0.0, setup="BEAR_SHORT")
-                rank = (-rs8) * 100.0 + (50.0 - sym_1h["tbuy"][si]) * 0.30
+                rank = (-rs8) * 100.0 + (-rs24) * 25.0 + (50.0 - sym_1h["tbuy"][si]) * 0.30
                 score = int(max(86, min(99, 86 + (-rs8) * 180 + max(0.0, 47.0 - sym_1h["tbuy"][si]) * 0.4)))
                 return {
                     "symbol": symbol,

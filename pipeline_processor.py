@@ -605,6 +605,7 @@ def run_infinite_trading_matrix_cycle():
                 })
 
             valid_base_candidates.sort(key=lambda c: c.get("quant_edge", {}).get("quant_rank", 0.0), reverse=True)
+            mins_since_bar_close = (cycle_now_ms % 1800000) / 60000.0
 
             if not valid_base_candidates:
                 top_prox = proximity_candidates[:3]
@@ -616,6 +617,23 @@ def run_infinite_trading_matrix_cycle():
                     "approved": False,
                     "confidence": 98,
                     "reasoning": f"0 activos cumplen criterio cuantitativo estricto en régimen {macro_qe['regime']}. Capital 100% protegido."
+                }
+                winner_sym = "NONE"
+                candidates_for_gemini = []
+            elif mins_since_bar_close > 10.0:
+                rem_to_fresh = max(0.5, 30.0 - mins_since_bar_close)
+                print(
+                    f"⏳ [VELA FRESCA GATE] Setups detectados ({[c['symbol'] for c in valid_base_candidates[:3]]}), "
+                    f"pero pasaron {mins_since_bar_close:.1f}m (>10.0m) desde el último cierre :00/:30. "
+                    f"Esperando cierre fresco en ~{rem_to_fresh:.1f}m para evitar entrada tardía.",
+                    flush=True,
+                )
+                gemini_res = {
+                    "selected_symbol": "NONE",
+                    "action": "HOLD",
+                    "approved": False,
+                    "confidence": 95,
+                    "reasoning": f"Protección Vela Fresca: {mins_since_bar_close:.1f}m desde cierre :00/:30 (>10m). Esperando próxima vela cerrada."
                 }
                 winner_sym = "NONE"
                 candidates_for_gemini = []
@@ -751,7 +769,26 @@ def run_infinite_trading_matrix_cycle():
         if candidates_for_gemini:
             top_qe_cand = candidates_for_gemini[0]
             qe_meta = top_qe_cand.get("quant_edge", {})
-            target_sym = ai_symbol if (is_ai_approved and ai_symbol in [c["symbol"] for c in candidates_for_gemini]) else top_qe_cand["symbol"]
+            top_rank = float(qe_meta.get("quant_rank", 0.0) or 0.0)
+            cand_syms = [c["symbol"] for c in candidates_for_gemini]
+            if is_ai_approved and ai_symbol in cand_syms and ai_symbol != top_qe_cand["symbol"]:
+                ai_cand_obj = next((c for c in candidates_for_gemini if c["symbol"] == ai_symbol), top_qe_cand)
+                ai_rank = float(ai_cand_obj.get("quant_edge", {}).get("quant_rank", 0.0) or 0.0)
+                if (top_rank - ai_rank) >= 1.50:
+                    print(
+                        f"🏆 [PRIORIDAD RANK #1 CUÁNTICO] Manteniendo líder #1 {top_qe_cand['symbol']} "
+                        f"(Rank {top_rank:.2f} vs {ai_symbol} {ai_rank:.2f}, Δ=+{top_rank - ai_rank:.2f} >= 1.50); "
+                        f"{ai_symbol} queda #2 en cascada.",
+                        flush=True,
+                    )
+                    target_sym = top_qe_cand["symbol"]
+                    candidates_for_gemini = [top_qe_cand, ai_cand_obj] + [
+                        c for c in candidates_for_gemini if c["symbol"] not in (top_qe_cand["symbol"], ai_symbol)
+                    ]
+                else:
+                    target_sym = ai_symbol
+            else:
+                target_sym = ai_symbol if (is_ai_approved and ai_symbol in cand_syms) else top_qe_cand["symbol"]
             target_cand = next((c for c in candidates_for_gemini if c["symbol"] == target_sym), top_qe_cand)
             target_qe = target_cand.get("quant_edge", qe_meta)
             target_side = target_qe.get("side", "SHORT" if ai_action == "SELL_SHORT" else "LONG")
