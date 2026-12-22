@@ -136,8 +136,8 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
         tick += 1
         time.sleep(1.0)
         
-        # 🔄 Sincronización en segundo plano con mutex (0ms de bloqueo)
-        if tick % 30 == 0 and tick % 60 != 0:
+        # 🔄 Sincronización en segundo plano con mutex cada ~2 min (0ms de bloqueo)
+        if tick % 120 == 0 and tick % 240 != 0:
             def _safe_git_pull():
                 with _git_lock:
                     _async_git_pull()
@@ -179,9 +179,10 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
             sl_pct_now = hb.get('sl_pct', -2.00)
             ent_px = hb.get('entry_price', entry_px)
 
-            # Formatear tiempo transcurrido (minutos y segundos)
-            mins = tick // 60
-            secs = tick % 60
+            # Formatear tiempo real transcurrido (minutos y segundos de reloj)
+            elapsed_wall = max(0, int(time.time() - start_t))
+            mins = elapsed_wall // 60
+            secs = elapsed_wall % 60
             time_label = f"{mins}m {secs:02d}s" if mins > 0 else f"{secs}s"
             
             # 💓 Monitoreo en Vivo: Imprimir cada 5 segundos O cuando cambia el precio O sube de fase
@@ -195,7 +196,7 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
             # 📊 Resumen Ejecutivo cada 30 segundos para máxima tranquilidad y claridad
             if tick % 30 == 0:
                 hb_side = hb.get("side", "LONG")
-                hb_venue = "Binance Futuros 2x SHORT" if hb_side == "SHORT" else "Binance Spot LONG"
+                hb_venue = "Binance Futuros 3x SHORT" if hb_side == "SHORT" else "Binance Spot LONG"
                 print(f"   ──────────────────────────────────────────────────────────────────", flush=True)
                 print(f"   📊 [ESTADO GUARDIÁN | T+{tick}s ({time_label})] {hb['symbol']} en {hb_venue}:", flush=True)
                 print(f"      💵 Precio: {p_fmt} (Entrada: ${ent_px:.4f}) | PnL Flotante: {pnl_sign}{hb['pnl_pct']:.2f}%", flush=True)
@@ -203,8 +204,8 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
                 print(f"      🎯 Trailing ATR Dinámico Activo | Estado: CUSTODIA ACTIVA (Cero Latencia)", flush=True)
                 print(f"   ──────────────────────────────────────────────────────────────────", flush=True)
             
-            # Sincronización periódica ligera de estado a git cada 60s con mutex
-            if tick % 60 == 0:
+            # Sincronización periódica ligera de estado a git cada ~4 min con mutex (sin saturar GitHub)
+            if tick % 240 == 0:
                 def _safe_git_push():
                     with _git_lock:
                         _async_git_push()
