@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22 19:50:50 UTC",
+  "updated_at": "2026-12-22 19:53:45 UTC",
   "elite_tokens": [
     {
       "symbol": "XLMUSDT",
@@ -114,6 +114,14 @@
       "tier": "💎 A+ ÉLITE"
     },
     {
+      "symbol": "AAVEUSDT",
+      "total": 2,
+      "wins": 2,
+      "win_rate": 100.0,
+      "net_pnl": 1.22,
+      "tier": "🔵 B BALANCED"
+    },
+    {
       "symbol": "CAKEUSDT",
       "total": 2,
       "wins": 2,
@@ -160,14 +168,6 @@
       "win_rate": 100.0,
       "net_pnl": 0.38,
       "tier": "💎 A+ ÉLITE"
-    },
-    {
-      "symbol": "AAVEUSDT",
-      "total": 1,
-      "wins": 1,
-      "win_rate": 100.0,
-      "net_pnl": 1.22,
-      "tier": "🔵 B BALANCED"
     },
     {
       "symbol": "AEROUSDT",
@@ -318,5 +318,5 @@
   ],
   "global_sim_wr": 69.6,
   "total_sim_trades": 1243,
-  "total_real_trades": 27
+  "total_real_trades": 28
 }
