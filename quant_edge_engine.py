@@ -274,7 +274,8 @@ def compute_trade_exit_decision(
         phase = 2
         phase_label = f"F2 Ganancia Asegurada (Cima +{highest_pnl_pct:.2f}% | Piso +{floor:.2f}%)"
     elif highest_pnl_pct >= 1.00:
-        floor = max(floor, 0.25)
+        be_floor = 0.50 if setup == "BEAR_SHORT" else 0.25
+        floor = max(floor, be_floor)
         phase = 2
         phase_label = f"F2 Escudo Break-Even (Cima +{highest_pnl_pct:.2f}% | Piso +{floor:.2f}%)"
 
