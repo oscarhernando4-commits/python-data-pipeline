@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-22 07:00:08",
+  "timestamp": "2026-12-22 07:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -380,6 +380,21 @@
       "vol_surge": 0.67,
       "trade_quality": "C_WAIT",
       "macro_trend": "BULLISH"
+    },
+    {
+      "symbol": "ZECUSDT",
+      "score": 60,
+      "price": 603.8,
+      "rsi_1m": 29.5,
+      "rsi_2m": 29.5,
+      "rsi_5m": 29.5,
+      "rsi_15m": 29.5,
+      "rsi_1h": 29.5,
+      "fii_score": 40,
+      "vol_surge_1m": 0.8,
+      "vol_surge": 0.8,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
     },
     {
       "symbol": "ADAUSDT",
