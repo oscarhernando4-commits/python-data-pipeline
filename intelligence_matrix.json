@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22 12:46:07 UTC",
+  "updated_at": "2026-12-22 19:54:03 UTC",
   "elite_tokens": [
     {
       "symbol": "XLMUSDT",
@@ -23,6 +23,14 @@
       "wins": 101,
       "win_rate": 100.0,
       "net_pnl": 185.4,
+      "tier": "🟢 A SÓLIDO"
+    },
+    {
+      "symbol": "DOTUSDT",
+      "total": 100,
+      "wins": 100,
+      "win_rate": 100.0,
+      "net_pnl": 44.07,
       "tier": "🟢 A SÓLIDO"
     },
     {
@@ -114,6 +122,14 @@
       "tier": "💎 A+ ÉLITE"
     },
     {
+      "symbol": "AAVEUSDT",
+      "total": 2,
+      "wins": 2,
+      "win_rate": 100.0,
+      "net_pnl": 1.22,
+      "tier": "🔵 B BALANCED"
+    },
+    {
       "symbol": "CAKEUSDT",
       "total": 2,
       "wins": 2,
@@ -128,14 +144,6 @@
       "win_rate": 100.0,
       "net_pnl": 0.24,
       "tier": "💎 A+ ÉLITE"
-    },
-    {
-      "symbol": "ZROUSDT",
-      "total": 2,
-      "wins": 2,
-      "win_rate": 100.0,
-      "net_pnl": 0.99,
-      "tier": "🔵 B BALANCED"
     },
     {
       "symbol": "SHIBUSDT",
@@ -168,14 +176,6 @@
       "win_rate": 100.0,
       "net_pnl": 0.38,
       "tier": "💎 A+ ÉLITE"
-    },
-    {
-      "symbol": "AAVEUSDT",
-      "total": 1,
-      "wins": 1,
-      "win_rate": 100.0,
-      "net_pnl": 1.22,
-      "tier": "🔵 B BALANCED"
     },
     {
       "symbol": "AEROUSDT",
@@ -250,6 +250,14 @@
       "tier": "🟢 A SÓLIDO"
     },
     {
+      "symbol": "ZROUSDT",
+      "total": 3,
+      "wins": 2,
+      "win_rate": 66.7,
+      "net_pnl": 0.82,
+      "tier": "🔵 B BALANCED"
+    },
+    {
       "symbol": "ASTERUSDT",
       "total": 3,
       "wins": 2,
@@ -316,7 +324,7 @@
       "tier": "☠️ TÓXICO"
     }
   ],
-  "global_sim_wr": 69.6,
-  "total_sim_trades": 1243,
-  "total_real_trades": 26
+  "global_sim_wr": 71.9,
+  "total_sim_trades": 1343,
+  "total_real_trades": 28
 }
