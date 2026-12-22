@@ -4,6 +4,7 @@ Calculates Bid/Ask volume ratios across top orderbook depth levels to detect wha
 incorporates Anti-Spoofing Concentration analysis, and Live CVD (Cumulative Volume Delta) flow.
 """
 
+import time
 import requests
 
 session = requests.Session()
@@ -38,13 +39,13 @@ def _public_endpoints(path: str, query: str, is_futures: bool = False):
     ]
 
 
-def _fetch_binance_market_json(path: str, symbol: str, query_suffix: str, proxies=None, is_futures: bool = False, validator=None):
+def _fetch_binance_market_json_ex(path: str, symbol: str, query_suffix: str, proxies=None, is_futures: bool = False, validator=None):
     """
     Fetch public Binance Futures/Spot JSON (depth or aggTrades) with resilient geo-block recovery:
-    1) Direct mirrors (short-circuits remaining fapi* mirrors on HTTP 451 US geo-block)
+    1) Direct mirrors (memoizes HTTP 451 via api_connector._DIRECT_FAPI_BLOCKED_UNTIL)
     2) Cloud Fixie proxy for real Futures fapi endpoint when is_futures=True and proxies is None
     3) Geo-free Spot data-api.binance.vision fallback (stripping 1000* perp prefix) if fapi+Fixie fail
-    Returns (parsed_json, working_proxies_used).
+    Returns (parsed_json, working_proxies_used, used_spot_fallback).
     """
     api_sym = _resolve_orderbook_symbol(symbol, is_futures=is_futures)
     spot_sym = _resolve_orderbook_symbol(symbol, is_futures=False)
@@ -53,18 +54,32 @@ def _fetch_binance_market_json(path: str, symbol: str, query_suffix: str, proxie
     def _is_ok(parsed):
         return validator(parsed) if callable(validator) else bool(parsed)
 
-    for url in mirrors:
+    skip_direct_fapi = False
+    if is_futures:
         try:
-            res = session.get(url, proxies=proxies, timeout=3)
-            if res.status_code == 200:
-                parsed = res.json()
-                if _is_ok(parsed):
-                    return parsed, proxies
-            elif is_futures and res.status_code == 451:
-                # All fapi*.binance.com share runner IP geo-restriction; skip redundant mirror timeouts
-                break
+            import api_connector as _ac_451
+            if time.time() < float(getattr(_ac_451, "_DIRECT_FAPI_BLOCKED_UNTIL", 0.0) or 0.0):
+                skip_direct_fapi = True
         except Exception:
-            continue
+            pass
+
+    if not skip_direct_fapi:
+        for url in mirrors:
+            try:
+                res = session.get(url, proxies=proxies, timeout=3)
+                if res.status_code == 200:
+                    parsed = res.json()
+                    if _is_ok(parsed):
+                        return parsed, proxies, False
+                elif is_futures and res.status_code == 451:
+                    try:
+                        import api_connector as _ac_451
+                        _ac_451._DIRECT_FAPI_BLOCKED_UNTIL = time.time() + 3600.0
+                    except Exception:
+                        pass
+                    break
+            except Exception:
+                continue
 
     # Level 2: In cloud mode, query real Futures fapi endpoint through Fixie proxy (non-US IP)
     if is_futures and proxies is None:
@@ -82,7 +97,7 @@ def _fetch_binance_market_json(path: str, symbol: str, query_suffix: str, proxie
                         if res.status_code == 200:
                             parsed = res.json()
                             if _is_ok(parsed):
-                                return parsed, px
+                                return parsed, px, False
                         if res.status_code == 451:
                             break
                     except Exception:
@@ -98,11 +113,19 @@ def _fetch_binance_market_json(path: str, symbol: str, query_suffix: str, proxie
             if res.status_code == 200:
                 parsed = res.json()
                 if _is_ok(parsed):
-                    return parsed, proxies
+                    return parsed, proxies, True
         except Exception:
             pass
 
-    return None, proxies
+    return None, proxies, False
+
+
+def _fetch_binance_market_json(path: str, symbol: str, query_suffix: str, proxies=None, is_futures: bool = False, validator=None):
+    """Backwards-compatible wrapper returning (parsed_json, working_proxies_used)."""
+    parsed, used_proxies, _ = _fetch_binance_market_json_ex(
+        path, symbol, query_suffix, proxies=proxies, is_futures=is_futures, validator=validator
+    )
+    return parsed, used_proxies
 
 
 def fetch_live_cvd_flow(symbol, limit=60, proxies=None, is_futures: bool = False):
@@ -188,7 +211,7 @@ def fetch_orderbook_depth(symbol, limit=20, proxies=None, is_futures: bool = Fal
     Fetches live orderbook depth (Spot or Futures) and fails CLOSED (spread_pct=99.0)
     whenever the depth endpoint cannot return valid bids/asks.
     """
-    data, active_proxies = _fetch_binance_market_json(
+    data, active_proxies, used_spot_fallback = _fetch_binance_market_json_ex(
         "depth",
         symbol,
         f"limit={limit}",
@@ -205,15 +228,19 @@ def fetch_orderbook_depth(symbol, limit=20, proxies=None, is_futures: bool = Fal
     cvd_data = fetch_live_cvd_flow(symbol, limit=60, proxies=active_proxies, is_futures=is_futures)
 
     try:
-        top_bid = float(bids[0][0])
-        top_ask = float(asks[0][0])
+        api_sym = _resolve_orderbook_symbol(symbol, is_futures=is_futures)
+        spot_sym = _resolve_orderbook_symbol(symbol, is_futures=False)
+        px_scale = 1000.0 if (used_spot_fallback and is_futures and api_sym.startswith("1000") and not spot_sym.startswith("1000")) else 1.0
+        qty_scale = (1.0 / px_scale) if px_scale > 1.0 else 1.0
+        top_bid = float(bids[0][0]) * px_scale
+        top_ask = float(asks[0][0]) * px_scale
         if top_bid <= 0 or top_ask <= 0:
             return _fail_closed_depth(symbol, "invalid top bid/ask", cvd_data)
         spread_pct = round(((top_ask - top_bid) / top_bid) * 100.0, 3)
         is_low_spread = spread_pct <= 0.25
 
-        bid_vols = [float(p) * float(q) for p, q in bids]
-        ask_vols = [float(p) * float(q) for p, q in asks]
+        bid_vols = [(float(p) * px_scale) * (float(q) * qty_scale) for p, q in bids]
+        ask_vols = [(float(p) * px_scale) * (float(q) * qty_scale) for p, q in asks]
 
         bid_vol_usdt = sum(bid_vols)
         ask_vol_usdt = sum(ask_vols)

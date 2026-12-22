@@ -347,11 +347,12 @@ def run_simulation_cycle(symbol_analysis_map: dict, macro_regime: str = "TRANSIT
 
             if eligible:
                 recent_syms = {h["symbol"] for h in acct.get("trade_history", [])[-3:]}
-                unconcentrated = [c for c in eligible if sym_counts.get(c["symbol"], 0) < 15 and c["symbol"] not in recent_syms]
+                unconcentrated = [c for c in eligible if sym_counts.get(c["symbol"], 0) < 5 and c["symbol"] not in recent_syms]
                 if not unconcentrated:
-                    unconcentrated = [c for c in eligible if sym_counts.get(c["symbol"], 0) < 30]
+                    unconcentrated = [c for c in eligible if sym_counts.get(c["symbol"], 0) < 5]
                 if not unconcentrated:
-                    unconcentrated = eligible
+                    acct["status"] = "BUSCANDO"
+                    continue
 
                 try:
                     acct_num = int(acct.get("account_id", "0").split("-")[-1])
@@ -460,6 +461,16 @@ def _feed_learning_engine(new_entries: list):
     El learning_engine ya lee de este archivo para calcular bias, blacklist, elite.
     Los trades simulados se marcan con 'source': 'SIMULATION' para diferenciarlos.
     """
+    # Deduplicate sim clones within the same bar/group/symbol/side
+    seen_keys = set()
+    deduped_entries = []
+    for _e in (new_entries or []):
+        _dk = (_e.get("timestamp_ms"), _e.get("group_id"), _e.get("symbol"), _e.get("side"))
+        if _dk not in seen_keys:
+            seen_keys.add(_dk)
+            deduped_entries.append(_e)
+    new_entries = deduped_entries
+
     try:
         import quant_database
         quant_database.log_sim_trades_batch(new_entries)

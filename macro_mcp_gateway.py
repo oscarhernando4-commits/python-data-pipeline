@@ -24,10 +24,25 @@ _MCP_CACHE: Dict[str, Any] = {
 }
 
 CRITICAL_BLACK_SWAN_KEYWORDS = [
-    'hack', 'hacked', 'exploit', 'scam', 'lawsuit', 'sec', 'ban', 
-    'banned', 'crackdown', 'delist', 'delisting', 'insolvent', 
-    'bankruptcy', 'investigation', 'arrest', 'stolen', 'drain'
+    'hack', 'hacked', 'exploit', 'scam', 'lawsuit', 'sec', 'ban',
+    'banned', 'crackdown', 'delist', 'delisting', 'insolvent',
+    'bankruptcy', 'investigation', 'arrest', 'stolen', 'drain',
+    'halt', 'halted', 'suspend', 'suspended'
 ]
+
+# For SHORT positions, bearish news (hacks, lawsuits, exploits) supports downside;
+# only veto exchange-level trading halts / delistings where exit liquidity vanishes.
+SHORT_VETO_KEYWORDS = [
+    'delist', 'delisting', 'halt', 'halted', 'suspend', 'suspended'
+]
+
+# Tickers that collide with common English words — require case-sensitive UPPERCASE match
+AMBIGUOUS_ENGLISH_TICKERS = {
+    'NEAR', 'LINK', 'PUMP', 'MON', 'SKY', 'SUN', 'CAKE', 'ONE', 'GAS',
+    'HOME', 'OPEN', 'WIN', 'KEY', 'LIT', 'HOT', 'FUN', 'ACT', 'RED',
+    'MOVE', 'SIGN', 'TIME', 'FLOW', 'SAND', 'MASK', 'ICE', 'RAY', 'RUN',
+    'OP', 'PI', 'GT', 'CC', 'M', 'APT', 'FET', 'FIL', 'VET', 'MIN'
+}
 
 
 # ─── 1. PILAR 1: COINGECKO MCP (TRENDING & SECTOR ROTATION) ───────────────────
@@ -105,7 +120,7 @@ def get_binance_order_flow_intelligence(symbol: str) -> Dict[str, Any]:
 
 # ─── 3. PILAR 3: NEWS & BLACK SWAN MCP SENTINEL ───────────────────────────────
 
-def get_news_and_black_swan_sentinel(symbol: str = None) -> Dict[str, Any]:
+def get_news_and_black_swan_sentinel(symbol: str = None, side: str = "LONG") -> Dict[str, Any]:
     now = time.time()
     if now - _MCP_CACHE["news_ts"] > 360 or not _MCP_CACHE["news_data"]:
         headlines = []
@@ -134,17 +149,26 @@ def get_news_and_black_swan_sentinel(symbol: str = None) -> Dict[str, Any]:
     headlines = cached.get("headlines", [])
     alerts = cached.get("alerts", [])
 
+    is_short = str(side or "LONG").upper().strip() == "SHORT"
+    allowed_veto_kws = set(SHORT_VETO_KEYWORDS) if is_short else set(CRITICAL_BLACK_SWAN_KEYWORDS)
+
     symbol_veto = False
     veto_reason = ""
     if symbol:
-        clean_sym = symbol.upper().replace("USDT", "")
+        clean_sym = symbol.upper().replace("USDT", "").strip()
         if len(clean_sym) >= 2:
-            pat = re.compile(rf'(?:^|[\s($]){re.escape(clean_sym)}(?:$|[\s),.:;!?])', re.IGNORECASE)
+            # Ambiguous English words and short tickers must match exact uppercase ticker
+            use_case_sensitive = (clean_sym in AMBIGUOUS_ENGLISH_TICKERS) or (len(clean_sym) <= 3)
+            flags = 0 if use_case_sensitive else re.IGNORECASE
+            pat = re.compile(rf'(?:^|[\s($#]){re.escape(clean_sym)}(?:USDT)?(?:$|[\s),.:;!?/])', flags)
             for alert in alerts:
+                kw = str(alert.get("keyword", "")).lower()
+                if kw not in allowed_veto_kws:
+                    continue
                 hl = alert.get("headline", "")
                 if pat.search(hl):
                     symbol_veto = True
-                    veto_reason = f"🚨 VETO NOTICIA CISNE NEGRO: Alerta '{alert['keyword']}' en '{hl[:60]}...'"
+                    veto_reason = f"🚨 VETO NOTICIA CISNE NEGRO ({side.upper()}): Alerta '{kw}' en '{hl[:60]}...'"
                     break
 
     return {
@@ -187,9 +211,9 @@ def get_whale_volume_pulse(symbol: str) -> Dict[str, Any]:
 
 # ─── 5. GATEWAY CONSOLIDADO DE INTELIGENCIA CUÁDRUPLE ─────────────────────────
 
-def get_combined_mcp_intelligence(symbol: str = None) -> Dict[str, Any]:
+def get_combined_mcp_intelligence(symbol: str = None, side: str = "LONG") -> Dict[str, Any]:
     cg = get_coingecko_trending_and_sectors()
-    news = get_news_and_black_swan_sentinel(symbol)
+    news = get_news_and_black_swan_sentinel(symbol, side=side)
     
     order_flow = {}
     whale_pulse = {}

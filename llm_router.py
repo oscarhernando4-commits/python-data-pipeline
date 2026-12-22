@@ -41,14 +41,20 @@ def _get_key_index():
     """Lee el índice actual del Round-Robin desde disco."""
     return _load_gemini_key_state().get("current_index", 0)
 
-def _advance_key_index(key_label=""):
-    """Avanza el índice del Round-Robin y registra uso."""
+def _advance_key_index(key_label="", key=""):
+    """Avanza el índice del Round-Robin, registra uso y limpia fail_count tras respuesta OK."""
     state = _load_gemini_key_state()
     state["current_index"] = state.get("current_index", 0) + 1
     state["total_calls"] = state.get("total_calls", 0) + 1
     if key_label:
         usage = state.setdefault("usage", {})
         usage[key_label] = usage.get(key_label, 0) + 1
+    if key:
+        _KEY_COOLDOWN.pop(key, None)
+        key_id = key[-8:] if len(key) >= 8 else key
+        failed_keys = state.get("failed_keys")
+        if isinstance(failed_keys, dict) and key_id in failed_keys:
+            failed_keys.pop(key_id, None)
     state["last_used_time"] = time.strftime("%Y-%m-%d %H:%M:%S")
     _save_gemini_key_state(state)
 
@@ -107,6 +113,19 @@ def _is_key_in_persistent_cooldown(key):
         pass
     return False
 
+def _get_all_raw_gemini_keys():
+    """Return all configured Gemini API keys (1..20) in stable declaration order."""
+    raw_keys = []
+    k1 = os.getenv("GEMINI_API_KEY", "")
+    if k1:
+        raw_keys.append(k1)
+    for i in range(2, 21):
+        val = os.getenv(f"GEMINI_API_KEY_{i:02d}", "") or os.getenv(f"GEMINI_API_KEY_{i}", "")
+        if val and val not in raw_keys:
+            raw_keys.append(val)
+    return raw_keys
+
+
 def get_gemini_api_keys(allow_fallback: bool = False):
     """
     Extracts all available Gemini API Keys from environment variables (keys 1..20).
@@ -114,16 +133,7 @@ def get_gemini_api_keys(allow_fallback: bool = False):
     and allow_fallback=False, returns [] immediately so callers skip HTTP stall cycles cleanly.
     """
     now = time.time()
-    raw_keys = []
-
-    k1 = os.getenv("GEMINI_API_KEY", "")
-    if k1:
-        raw_keys.append(k1)
-
-    for i in range(2, 21):
-        val = os.getenv(f"GEMINI_API_KEY_{i:02d}", "") or os.getenv(f"GEMINI_API_KEY_{i}", "")
-        if val and val not in raw_keys:
-            raw_keys.append(val)
+    raw_keys = _get_all_raw_gemini_keys()
 
     healthy_keys = [
         k for k in raw_keys
@@ -166,7 +176,7 @@ def mark_key_in_cooldown(key):
         new_fail_count = prev_fails + 1
         cooldown_s = _save_persistent_failed_key(key, new_fail_count)
         healthy = len(get_gemini_api_keys())
-        all_raw = [k for k in [os.getenv("GEMINI_API_KEY", "")] + [os.getenv(f"GEMINI_API_KEY_{i:02d}", "") or os.getenv(f"GEMINI_API_KEY_{i}", "") for i in range(2, 11)] if k]
+        all_raw = _get_all_raw_gemini_keys()
         lbl = get_key_label(key, all_raw)
         cooldown_label = f"{cooldown_s}s" if cooldown_s < 120 else f"{cooldown_s//60}m"
         print(f"🔄 [ROTACIÓN INTELIGENTE API] {lbl} → Cooldown progresivo {cooldown_label} (Fallo #{new_fail_count}). Pool activo: {healthy} claves.", flush=True)
@@ -179,7 +189,7 @@ def get_next_gemini_key():
         return ""
     idx = _get_key_index()
     key = keys[idx % len(keys)]
-    _advance_key_index(get_key_label(key, keys))
+    _advance_key_index(get_key_label(key, _get_all_raw_gemini_keys()))
     return key
 
 QUANT_GEMINI_MODELS = [
@@ -191,8 +201,9 @@ QUANT_GEMINI_MODELS = [
 
 
 def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fields=("selected_symbol",), timeout=12):
-    """Post a JSON prompt to Gemini REST with one key and classify HTTP 401/429/503 cleanly."""
-    key_label = get_key_label(key, keys_pool)
+    """Post a JSON prompt to Gemini REST with one key and classify HTTP 400/401/403/404/429/503 cleanly."""
+    all_raw = _get_all_raw_gemini_keys()
+    key_label = get_key_label(key, all_raw if all_raw else keys_pool)
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
         req = urllib.request.Request(
@@ -212,7 +223,19 @@ def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fiel
                 if all(field in parsed for field in required_fields):
                     return ("OK", parsed, key_label, model_name)
     except urllib.error.HTTPError as e:
-        if e.code in (400, 401, 403):
+        if e.code == 404:
+            return ("MODEL_NOT_FOUND", None, None, model_name)
+        if e.code == 400:
+            err_body = ""
+            try:
+                err_body = e.read().decode("utf-8", errors="ignore").lower()
+            except Exception:
+                pass
+            if any(tok in err_body for tok in ("api_key_invalid", "api key not valid", "api key expired", "permission_denied")):
+                mark_key_invalid_permanent(key)
+                return ("INVALID_KEY", None, None, model_name)
+            return ("MODEL_BAD_REQUEST", None, None, model_name)
+        if e.code in (401, 403):
             mark_key_invalid_permanent(key)
             return ("INVALID_KEY", None, None, model_name)
         if e.code == 429:
@@ -342,7 +365,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     )
     cached_entry = verdict_cache.get(cand_sig)
     if cached_entry and (time.time() - cached_entry.get("ts", 0.0)) < 1750.0:
-        print(f"⚡ [GEMINI CACHE 1H] Reutilizando dictamen online validado para {[c.get('symbol') for c in candidates_data_list[:3]]} (0ms).", flush=True)
+        print(f"⚡ [GEMINI CACHE 30M] Reutilizando dictamen online validado para {[c.get('symbol') for c in candidates_data_list[:3]]} (0ms).", flush=True)
         return cached_entry["verdict"]
 
     keys_pool = get_gemini_api_keys(allow_fallback=False)
@@ -409,8 +432,9 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     TU MISIÓN EXACTA:
     1. SI HAY VARIOS FINALISTAS: elige el líder más limpio (mejor liquidez, menor spread, mejor flujo CVD alineado con su dirección).
     2. VETA (`"approved": false, "action": "HOLD", "confidence": 85-98`) ÚNICAMENTE SI EXISTE CISNE NEGRO REAL:
-       - Hack, exploit, suspensión o delisting confirmado en las noticias del token, O
-       - Libro peligroso: Spread > 0.15% (en LONG Spot) o > 0.30% (en SHORT Futuros), o Bids < $8,000 USD (en LONG) / Asks < $8,000 USD (en SHORT).
+       - En LONG Spot: hack, exploit, suspensión o delisting confirmado en las noticias del token.
+       - En SHORT Futuros: ÚNICAMENTE delisting, suspensión o halt de trading confirmado (noticias bajistas como hacks/demandas respaldan un SHORT).
+       - Libro peligroso: Spread > 0.15% (en LONG Spot) o > 0.35% (en SHORT Futuros), o Bids < $8,000 USD (en LONG) / min(Bids, Asks) < $8,000 USD (en SHORT).
     3. PROHIBIDO VETAR un setup QuantEdge por micro-ruido 1M/15M o RSI puntual; si no hay cisne negro, APRUEBA con la dirección exacta del candidato.
 
     CONTEXTO MACRO:
@@ -474,7 +498,11 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
             res = _try_one_key((model_name, key, model_payload))
             if res is not None:
                 status_flag, parsed, key_label, used_model = res
+                if status_flag in ("MODEL_NOT_FOUND", "MODEL_BAD_REQUEST"):
+                    print(f"⚠️ [{model_name}] no compatible ({status_flag}) — preservando llaves y saltando al siguiente modelo...", flush=True)
+                    break
                 if status_flag == "INVALID_KEY":
+                    attempts_this_model += 1
                     continue
                 if status_flag == "MODEL_OVERLOAD":
                     overload_hits += 1
@@ -483,7 +511,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
                         break
                     continue
                 if status_flag == "OK":
-                    _advance_key_index(key_label)
+                    _advance_key_index(key_label, key=key)
                     verdict_cache.clear()
                     verdict_cache[cand_sig] = {"ts": time.time(), "verdict": parsed}
                     print(f"✅ [{used_model}] Respuesta recibida de {key_label} (ágil).", flush=True)

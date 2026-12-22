@@ -72,8 +72,10 @@ def sleep_with_micro_heartbeat(sleep_secs: int):
                     _prev_btc_rsi = getattr(sleep_with_micro_heartbeat, "_last_btc_rsi", None)
                     sleep_with_micro_heartbeat._last_btc_rsi = _btc_rsi_now
                     if _prev_btc_rsi is not None and _btc_rsi_now >= 45.0 and _prev_btc_rsi < 45.0:
-                        print(f"\n🟢 [BTC RECOVERY DETECTOR] BTC RSI1H cruzó 45 al alza ({_prev_btc_rsi:.1f} -> {_btc_rsi_now:.1f}) @ ${_btc_px_now:,.0f}", flush=True)
-                        break
+                        import quant_edge_engine as _qee_hb
+                        if bool(getattr(_qee_hb, "SPOT_LONG_ENABLED", False)):
+                            print(f"\n🟢 [BTC RECOVERY DETECTOR] BTC RSI1H cruzó 45 al alza ({_prev_btc_rsi:.1f} -> {_btc_rsi_now:.1f}) @ ${_btc_px_now:,.0f}", flush=True)
+                            break
                     print(f"📊 [BTC MONITOR 60s] RSI1H={_btc_rsi_now:.1f} | ${_btc_px_now:,.0f}", flush=True)
             except Exception:
                 pass
@@ -97,7 +99,7 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
     pos_cost = float(pos_state.get("cost_usd", 0.0))
 
     pos_side = pos_state.get("side", "LONG")
-    venue_label = "Binance Futuros 2x SHORT" if pos_side == "SHORT" else "Binance Spot LONG"
+    venue_label = "Binance Futuros 3x SHORT" if pos_side == "SHORT" else "Binance Spot LONG"
 
     print("\n" + "=" * 70, flush=True)
     print("🛡️ [MODO GUARDIÁN SNIPER 100% DEDICADO ACTIVADO]", flush=True)
@@ -109,15 +111,6 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
     print("=" * 70 + "\n", flush=True)
     
     import threading
-    def _async_git_pull():
-        try:
-            import os
-            _env = os.environ.copy()
-            _env["GIT_TERMINAL_PROMPT"] = "0"
-            subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8, env=_env)
-        except Exception:
-            pass
-
     def _async_git_push():
         try:
             run_git_push_sync(1, 1, force=True)
@@ -135,13 +128,7 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
     while time.time() - start_t < max_duration_secs:
         tick += 1
         time.sleep(1.0)
-        
-        # 🔄 Sincronización en segundo plano con mutex cada ~2 min (0ms de bloqueo)
-        if tick % 120 == 0 and tick % 240 != 0:
-            def _safe_git_pull():
-                with _git_lock:
-                    _async_git_pull()
-            threading.Thread(target=_safe_git_pull, daemon=True).start()
+        # Never run git pull during an active position (prevents Franken-merge splicing into real_money_account.json)
         
         try:
             hb = api_connector.quick_position_heartbeat()
@@ -259,23 +246,47 @@ def run_git_push_sync(cycle_num: int, total_cycles: int = 240, force: bool = Fal
             if force or cycle_num == total_cycles:
                 add_files.append("quant_intelligence.db")
 
+        local_acc_bytes = None
+        if os.path.exists("real_money_account.json"):
+            try:
+                with open("real_money_account.json", "rb") as _af:
+                    local_acc_bytes = _af.read()
+            except Exception:
+                local_acc_bytes = None
+
         subprocess.run(["git", "add"] + add_files, check=False, timeout=5, env=_env)
         status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, timeout=5, env=_env)
         if not status.stdout.strip():
             return
         msg = f"chore: live sync [Cycle {cycle_num}/{total_cycles}] [{now_utc}]"
         subprocess.run(["git", "commit", "-m", msg], check=False, timeout=5, env=_env)
-            
-        # Smooth merge preferring origin updates
-        subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], capture_output=True, text=True, timeout=20, env=_env)
-        
+
+        def _restore_local_account_if_spliced():
+            if local_acc_bytes is None:
+                return
+            try:
+                cur_bytes = open("real_money_account.json", "rb").read() if os.path.exists("real_money_account.json") else b""
+                if cur_bytes != local_acc_bytes:
+                    with open("real_money_account.json", "wb") as _af:
+                        _af.write(local_acc_bytes)
+                    subprocess.run(["git", "add", "real_money_account.json"], check=False, timeout=5, env=_env)
+                    subprocess.run(["git", "commit", "-m", f"chore: preserve exact local real_money_account.json [Cycle {cycle_num}]"], check=False, timeout=5, env=_env)
+                    print("🛡️ [GIT SYNC GUARD] Restaurado snapshot exacto de real_money_account.json tras merge.", flush=True)
+            except Exception:
+                pass
+
+        # Safe merge preferring OUR live runner state (prevents JSON line-splicing)
+        subprocess.run(["git", "pull", "--no-rebase", "-X", "ours", "origin", "main"], capture_output=True, text=True, timeout=20, env=_env)
+        _restore_local_account_if_spliced()
+
         for attempt in range(2):
             res = subprocess.run(["git", "push", "origin", "main"], capture_output=True, text=True, timeout=20, env=_env)
             if res.returncode == 0:
                 print(f"✅ [Cycle {cycle_num}] Git sync pushed.", flush=True)
                 break
             else:
-                subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], capture_output=True, text=True, timeout=20, env=_env)
+                subprocess.run(["git", "pull", "--no-rebase", "-X", "ours", "origin", "main"], capture_output=True, text=True, timeout=20, env=_env)
+                _restore_local_account_if_spliced()
                 time.sleep(1)
     except Exception as e:
         print(f"⚠️ [Cycle {cycle_num}] Git sync note: {e}", flush=True)
@@ -322,12 +333,15 @@ def main():
     import pipeline_processor
 
     job_start_ts = time.time()
-    job_deadline_ts = job_start_ts + (13500.0 if is_cloud_env else 86400.0)  # 225 min cloud budget (<240m cron & <270m hard timeout)
+    job_deadline_ts = job_start_ts + (14160.0 if is_cloud_env else 86400.0)  # 236 min cloud budget (<240m cron & <270m hard timeout)
     cycle = 0
     while cycle < total_cycles and time.time() < job_deadline_ts:
-        # Fast pull from origin main so any pushed code updates apply immediately
+        # Fast pull from origin main ONLY when no local live position is open (prevents Franken-merge state splice)
         try:
-            subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], capture_output=True, text=True, timeout=8)
+            import api_connector as _ac_pre_pull
+            _has_local_open = bool((_ac_pre_pull.load_real_account_state() or {}).get("position"))
+            if not _has_local_open:
+                subprocess.run(["git", "pull", "--no-rebase", "-X", "theirs", "origin", "main"], capture_output=True, text=True, timeout=8)
         except Exception:
             pass
 
@@ -442,8 +456,13 @@ def main():
         except Exception as e:
             print(f"⚠️ Error en pipeline_processor (Ciclo {cycle}): {e}", flush=True)
 
-        # Step 3: Lightweight periodic state sync to GitHub (every 10 cycles)
-        run_git_push_sync(cycle, total_cycles)
+        # Step 3: Force immediate state push when a real trade opened, else periodic lightweight sync
+        try:
+            import api_connector as _ac_sync
+            _opened_now = bool(getattr(_ac_sync, "_trade_executed_this_cycle", False))
+        except Exception:
+            _opened_now = False
+        run_git_push_sync(cycle, total_cycles, force=_opened_now)
         
         # Step 4: Sleep until next clock boundary with 1s radar heartbeat (respect float deadline cleanly)
         rem_deadline = job_deadline_ts - time.time()
@@ -485,9 +504,11 @@ def main():
         if _pos:
             _entry = _pos.get("entry_price", 0)
             _sym_p = _pos.get("symbol", "?")
-            _px_p = _ac_recap.get_symbol_price(_sym_p, is_futures=False) or _entry
-            _pnl_p = ((_px_p - _entry) / _entry * 100) if _entry > 0 else 0
-            print(f"  📌 Posición activa: {_sym_p} | Entrada ${_entry:.4f} | PnL {_pnl_p:+.2f}%", flush=True)
+            _side_p = _pos.get("side", "LONG")
+            _is_short_p = (_side_p == "SHORT")
+            _px_p = _ac_recap.get_symbol_price(_sym_p, is_futures=_is_short_p) or _entry
+            _pnl_p = (((_entry - _px_p) / _entry * 100) if _is_short_p else ((_px_p - _entry) / _entry * 100)) if _entry > 0 else 0
+            print(f"  📌 Posición activa: {_sym_p} {_side_p} | Entrada ${_entry:.4f} | PnL {_pnl_p:+.2f}%", flush=True)
         else:
             print(f"  📌 Sin posición activa — 100% USDT protegido", flush=True)
         print(f"  🔷 BTC: ${_btc_px:,.0f} | RSI1H: {_btc_rsi:.1f} | Modo: {_btc_mode}", flush=True)

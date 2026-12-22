@@ -456,13 +456,9 @@ def _request_with_fixie_retry(method, url, headers=None, params=None, timeout=10
 
     if last_res is not None:
         return last_res
-    try:
-        req_params = param_builder() if callable(param_builder) else params
-        return requests.request(method, url, headers=headers, params=req_params, proxies=None, timeout=timeout)
-    except Exception:
-        if last_exc is not None:
-            raise last_exc
-        raise
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("All Fixie proxy attempts failed in cloud mode (refusing unproxied fallback).")
 
 
 def _signed_request_with_fixie_retry(method, url, params=None, timeout=10, max_proxy_tries=4, recv_window=10000):
@@ -833,8 +829,11 @@ def get_symbol_price(symbol, is_futures=False):
                 except Exception:
                     continue
 
-        if fut_sym != str(symbol).upper().strip():
-            prem = get_futures_premium_index(symbol, max_age_secs=5.0)
+        clean_upper = str(symbol).upper().strip()
+        is_1000_alias = (fut_sym != clean_upper)
+        scale_mult = 1000.0 if (fut_sym.startswith("1000") and not clean_upper.startswith("1000")) else 1.0
+        if is_1000_alias:
+            prem = get_futures_premium_index(symbol, max_age_secs=30.0)
             if float(prem.get("mark_price") or 0.0) > 0:
                 return float(prem["mark_price"])
 
@@ -851,7 +850,7 @@ def get_symbol_price(symbol, is_futures=False):
                 if res.status_code == 200:
                     p = float(res.json().get("price", 0))
                     if p > 0:
-                        return round(p * basis_ratio, 8)
+                        return round(p * scale_mult * basis_ratio, 8)
             except Exception:
                 continue
         if float(prem.get("mark_price") or 0.0) > 0:
@@ -1261,15 +1260,25 @@ def diagnose_full_spot_wallet():
             state["status"] = f"🔵 En Vivo LONG ({primary['symbol']} @ {price_fmt(final_entry)})"
             print(f"🎯 [AUTO-ADOPCIÓN EXACTA] Posición en {primary['symbol']} adoptada con precio real Binance: {price_fmt(final_entry)} (Costo: ${final_cost} USD).")
     else:
-        # Check open Futures SHORT if enabled before clearing
+        # Check open Futures SHORT if enabled before clearing (verify HTTP 200 before auto-clear)
         if current_pos and current_pos.get("side") == "SHORT":
             try:
-                f_pos_list = get_real_futures_positions() if is_futures_trading_enabled() else []
-                still_short = next((p for p in f_pos_list if p.get("symbol") == current_pos.get("symbol") and float(p.get("positionAmt", 0)) < 0), None)
-                if not still_short and is_futures_trading_enabled():
-                    print(f"🧹 [AUTO-LIMPIEZA FUTUROS] SHORT en {current_pos.get('symbol')} ya cerrado en Binance Futures. Estado liberado.")
-                    state["position"] = None
-                    state["status"] = "🟦 Buscando Entrada A+"
+                if is_futures_trading_enabled():
+                    _pos_sym = current_pos.get("symbol", "")
+                    _fut_sym_chk = resolve_futures_symbol(_pos_sym)
+                    p_res = _signed_request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v2/positionRisk", timeout=10)
+                    if p_res is not None and p_res.status_code == 200:
+                        f_pos_list = p_res.json()
+                        if isinstance(f_pos_list, list):
+                            still_short = next(
+                                (p for p in f_pos_list if p.get("symbol") in (_pos_sym, _fut_sym_chk) and float(p.get("positionAmt", 0)) < 0),
+                                None,
+                            )
+                            if not still_short:
+                                print(f"🧹 [AUTO-LIMPIEZA FUTUROS] SHORT en {_pos_sym} ({_fut_sym_chk}) ya cerrado en Binance Futures. Cancelando órdenes residuales y barriendo USDT...")
+                                _cleanup_futures_symbol_and_sweep(_fut_sym_chk)
+                                state["position"] = None
+                                state["status"] = "🟦 Buscando Entrada A+"
             except Exception:
                 pass
         # If we thought we had a LONG position but no non-stable crypto >= $4 USD exists in wallet
@@ -1283,23 +1292,38 @@ def diagnose_full_spot_wallet():
 
     # Include Futures wallet balance when enabled (single Fixie probe; skip if permission-blocked)
     futures_free_usd = 0.0
+    futures_bal_ok = False
     now_sync = time.time()
     blocked_until = float(state.get("_futures_blocked_until", 0.0) or 0.0)
     try:
         if blocked_until <= now_sync:
             f_assets = get_real_futures_balances()
             if isinstance(f_assets, list):
+                futures_bal_ok = True
                 state["_futures_enabled"] = True
                 state["_futures_last_probe_ts"] = now_sync
                 for fa in f_assets:
                     if fa.get("asset") in ("USDT", "USDC"):
-                        wb = float(fa.get("walletBalance", 0.0)) + float(fa.get("crossUnPnl", 0.0))
-                        futures_free_usd += float(fa.get("availableBalance", 0.0))
+                        mb_raw = fa.get("marginBalance")
+                        if mb_raw not in (None, ""):
+                            wb = float(mb_raw)
+                        else:
+                            wb = float(fa.get("walletBalance", fa.get("balance", 0.0)) or 0.0) + float(fa.get("crossUnPnl", fa.get("unrealizedProfit", 0.0)) or 0.0)
+                        futures_free_usd += float(fa.get("availableBalance", 0.0) or 0.0)
                         total_wallet_usd += wb
         else:
             state["_futures_enabled"] = False
     except Exception:
         pass
+
+    prev_bal_usd = float(state.get("current_balance_usd", 0.0) or 0.0)
+    prev_fut_free = float(state.get("_cached_futures_usdt_free", 0.0) or 0.0)
+    has_open_short = bool(state.get("position") and state["position"].get("side") == "SHORT")
+    if not futures_bal_ok and blocked_until <= now_sync and (has_open_short or prev_fut_free > 0.0):
+        print("⚠️ [DIAGNÓSTICO] Consulta de balance Futuros fallida temporalmente — preservando balance previo sin degradar equity.")
+        futures_free_usd = prev_fut_free
+        if prev_bal_usd > total_wallet_usd:
+            total_wallet_usd = prev_bal_usd
 
     state["_cached_total_val"] = round(total_wallet_usd, 2)
     state["_cached_usdt_free"] = round(usdt_free, 4)
@@ -1395,17 +1419,22 @@ def resolve_futures_symbol(symbol: str, sym_map: dict = None) -> str:
 
 
 def _cleanup_futures_symbol_and_sweep(symbol: str):
-    """Cancel orphan Futures SL/TP orders and sweep free USDT >= $0.10 back to Spot."""
+    """Cancel orphan Futures standard + algo SL/TP orders and sweep free USDT >= $0.10 back to Spot."""
     fut_sym = resolve_futures_symbol(symbol)
-    try:
-        _futures_signed_request("DELETE", "/fapi/v1/allOpenOrders", {"symbol": fut_sym})
-    except Exception:
-        pass
+    for ep in ("/fapi/v1/allOpenOrders", "/fapi/v1/algoOpenOrders"):
+        try:
+            _futures_signed_request("DELETE", ep, {"symbol": fut_sym})
+        except Exception:
+            pass
     try:
         import math as _m
-        time.sleep(0.4)
+        time.sleep(1.2)
         f_balance = get_real_futures_usdt_balance()
         sweep_amt = _m.floor(f_balance * 100.0) / 100.0
+        if sweep_amt < 0.10:
+            time.sleep(1.0)
+            f_balance = get_real_futures_usdt_balance()
+            sweep_amt = _m.floor(f_balance * 100.0) / 100.0
         if sweep_amt >= 0.10:
             transfer_usdt(sweep_amt, to_futures=False)
     except Exception as te:
@@ -1538,21 +1567,32 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
         if get_real_futures_usdt_balance() < clean_collateral:
             return {"error": f"Futures collateral transfer failed: {tr_res}"}
 
-    # 1. Force Isolated Margin & Leverage (fail-closed if leverage/margin setup fails)
+    # 1. Force Isolated Margin & Leverage (fail-closed if leverage/margin setup fails; sweep back on error)
     try:
         m_res = _futures_signed_request("POST", "/fapi/v1/marginType", {"symbol": fut_sym, "marginType": "ISOLATED"})
         m_json = m_res.json() if m_res is not None else {}
         if m_res.status_code != 200 and not (isinstance(m_json, dict) and m_json.get("code") == -4046):
+            _cleanup_futures_symbol_and_sweep(fut_sym)
             return {"error": f"Futures ISOLATED margin rejected for {fut_sym}: {m_json}"}
     except Exception as me:
+        _cleanup_futures_symbol_and_sweep(fut_sym)
         return {"error": f"Futures ISOLATED margin error for {fut_sym}: {me}"}
     try:
         l_res = _futures_signed_request("POST", "/fapi/v1/leverage", {"symbol": fut_sym, "leverage": lev})
         l_json = l_res.json() if l_res is not None else {}
         if l_res.status_code != 200 and not (isinstance(l_json, dict) and "leverage" in l_json):
+            _cleanup_futures_symbol_and_sweep(fut_sym)
             return {"error": f"Futures leverage {lev}x rejected for {fut_sym}: {l_json}"}
     except Exception as le_err:
+        _cleanup_futures_symbol_and_sweep(fut_sym)
         return {"error": f"Futures leverage setup error for {fut_sym}: {le_err}"}
+
+    # Pre-entry cleanup: ensure zero leftover standard or algo conditional orders for this symbol
+    for _clean_ep in ("/fapi/v1/allOpenOrders", "/fapi/v1/algoOpenOrders"):
+        try:
+            _futures_signed_request("DELETE", _clean_ep, {"symbol": fut_sym})
+        except Exception:
+            pass
 
     # 2. Order & safety parameters already pre-validated and quantized above before transfer_usdt
     # 3. Execute MARKET SELL to open SHORT (supports One-way & auto-retries Hedge Mode on -4061)
@@ -1563,6 +1603,7 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
             "side": "SELL",
             "type": "MARKET",
             "quantity": qty_str,
+            "newOrderRespType": "RESULT",
         }
         entry_res = _futures_signed_request("POST", "/fapi/v1/order", order_params)
         entry_data = entry_res.json()
@@ -1574,25 +1615,46 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
         if isinstance(entry_data, dict) and entry_data.get("code") in (-2015, -1002):
             _trip_futures_permission_cooldown(f"Entry rejected: {entry_data}")
         if "orderId" not in entry_data:
+            _cleanup_futures_symbol_and_sweep(fut_sym)
             return {"error": f"Entry order failed: {entry_data}", "code": entry_data.get("code") if isinstance(entry_data, dict) else None}
     except Exception as e:
+        _cleanup_futures_symbol_and_sweep(fut_sym)
         return {"error": f"Entry order exception: {e}"}
 
-    # 4. Place exchange safety SL / TP orders AFTER position exists (no scientific notation)
+    # 4. Place exchange safety SL / TP conditional orders via Algo Order API (Binance -4120 migration)
     time.sleep(0.4)
     for sl_tp_type, stop_str, order_type in [("SL", sl_str, "STOP_MARKET"), ("TP", tp_str, "TAKE_PROFIT_MARKET")]:
         try:
-            safety_params = {
+            algo_params = {
+                "algoType": "CONDITIONAL",
                 "symbol": fut_sym,
                 "side": "BUY",
                 "type": order_type,
-                "stopPrice": stop_str,
+                "triggerPrice": stop_str,
                 "closePosition": "true",
+                "workingType": "MARK_PRICE",
             }
             if hedge_mode:
-                safety_params["positionSide"] = "SHORT"
-            sl_tp_res = _futures_signed_request("POST", "/fapi/v1/order", safety_params)
-            print(f"  ✅ Futures {sl_tp_type} safety order: {sl_tp_res.json().get('orderId', sl_tp_res.text)}")
+                algo_params["positionSide"] = "SHORT"
+            sl_tp_res = _futures_signed_request("POST", "/fapi/v1/algoOrder", algo_params)
+            if sl_tp_res is not None and sl_tp_res.status_code == 404:
+                legacy_params = {
+                    "symbol": fut_sym,
+                    "side": "BUY",
+                    "type": order_type,
+                    "stopPrice": stop_str,
+                    "closePosition": "true",
+                    "workingType": "MARK_PRICE",
+                }
+                if hedge_mode:
+                    legacy_params["positionSide"] = "SHORT"
+                sl_tp_res = _futures_signed_request("POST", "/fapi/v1/order", legacy_params)
+            sl_tp_json = sl_tp_res.json() if sl_tp_res is not None else {}
+            confirmed_id = sl_tp_json.get("algoId") or sl_tp_json.get("orderId") if isinstance(sl_tp_json, dict) else None
+            if sl_tp_res is not None and sl_tp_res.status_code == 200 and confirmed_id:
+                print(f"  ✅ Futures {sl_tp_type} safety order confirmado (id={confirmed_id}, trigger={stop_str})")
+            else:
+                print(f"  ⚠️ Futures {sl_tp_type} safety order RECHAZADO (HTTP {getattr(sl_tp_res, 'status_code', '?')}): {sl_tp_json}")
         except Exception as e:
             print(f"  ⚠️ Futures {sl_tp_type} order failed: {e}")
 
@@ -1656,7 +1718,8 @@ def execute_real_futures_market_close(symbol, quantity=None):
     elif qty_precision == 0:
         qty_str = str(int(float(quantity)))
     else:
-        qty_str = f"{float(quantity):.{qty_precision}f}"
+        step_fallback = "0." + "0" * (qty_precision - 1) + "1"
+        qty_str = _quantize_by_step(quantity, step_fallback)
 
     try:
         close_params = {
@@ -1664,6 +1727,7 @@ def execute_real_futures_market_close(symbol, quantity=None):
             "side": "BUY",
             "type": "MARKET",
             "quantity": qty_str,
+            "newOrderRespType": "RESULT",
         }
         if pos_side == "SHORT":
             close_params["positionSide"] = "SHORT"
@@ -1734,6 +1798,10 @@ def quick_position_heartbeat():
             return None
 
         entry_time_ms = pos.get("entry_time_ms", 0)
+        import time as _t
+        now_ms = _t.time() * 1000.0
+        holding_minutes_hb = int((now_ms - entry_time_ms) / 60000.0) if entry_time_ms > 0 else int(pos.get("holding_cycles", 0) * 2)
+        foreign_peak_reset = False
         if is_short:
             # For SHORT, best favorable price is the lowest Futures price since entry (throttled 10s kline check)
             kline_extremum = entry
@@ -1755,13 +1823,34 @@ def quick_position_heartbeat():
                             _FUTURES_1M_EXTREMUM_CACHE[sym] = {"ts": now_hb, "low": kline_extremum, "entry_ms": entry_time_ms}
             except Exception:
                 pass
-            prev_best = pos.get("highest_price", entry)
+            prev_best = float(pos.get("highest_price", entry) or entry)
+            min_live_short = min(entry, current_price, kline_extremum)
+            best_sym = pos.get("_best_symbol")
+            if (best_sym and best_sym != sym) or (prev_best > 0 and prev_best < (min_live_short * 0.92) and holding_minutes_hb < 60):
+                print(
+                    f"🛡️ [SANITY GUARD HEARTBEAT] Reseteando pico contaminado en {sym} SHORT "
+                    f"(prev_best={prev_best:.6f}, _best_symbol={best_sym}, min_live={min_live_short:.6f}, hold={holding_minutes_hb}m).",
+                    flush=True,
+                )
+                prev_best = entry
+                foreign_peak_reset = True
             highest_price = min(prev_best if prev_best > 0 else entry, current_price, kline_extremum)
             highest_pnl_pct = ((entry - highest_price) / entry) * 100.0
             current_pnl_pct = ((entry - current_price) / entry) * 100.0
         else:
             kline_high = get_recent_kline_high(sym, limit=5, start_time_ms=entry_time_ms)
-            highest_price = max(pos.get("highest_price", entry), current_price, kline_high if kline_high > 0 else current_price)
+            prev_best = float(pos.get("highest_price", entry) or entry)
+            max_live_long = max(entry, current_price, kline_high if kline_high > 0 else current_price)
+            best_sym = pos.get("_best_symbol")
+            if (best_sym and best_sym != sym) or (prev_best > (max_live_long * 1.08) and holding_minutes_hb < 60):
+                print(
+                    f"🛡️ [SANITY GUARD HEARTBEAT] Reseteando pico contaminado en {sym} LONG "
+                    f"(prev_best={prev_best:.6f}, _best_symbol={best_sym}, max_live={max_live_long:.6f}, hold={holding_minutes_hb}m).",
+                    flush=True,
+                )
+                prev_best = entry
+                foreign_peak_reset = True
+            highest_price = max(prev_best, current_price, kline_high if kline_high > 0 else current_price)
             highest_pnl_pct = ((highest_price - entry) / entry) * 100.0
             current_pnl_pct = ((current_price - entry) / entry) * 100.0
 
@@ -1773,9 +1862,6 @@ def quick_position_heartbeat():
         default_hold_h = 8.0 if setup_name == "BEAR_SHORT" else 24.0
         max_hold_h = float(pos.get("max_hold_hours", default_hold_h))
 
-        import time as _t
-        now_ms = _t.time() * 1000.0
-        holding_minutes_hb = int((now_ms - entry_time_ms) / 60000.0) if entry_time_ms > 0 else int(pos.get("holding_cycles", 0) * 2)
         pos["holding_cycles"] = holding_minutes_hb // 2
 
         import quant_edge_engine
@@ -1797,9 +1883,10 @@ def quick_position_heartbeat():
         pos["volatility_regime"] = phase_label
 
         best_improved = (highest_price < pos.get("highest_price", entry)) if is_short else (highest_price > pos.get("highest_price", entry))
-        if best_improved or new_phase > current_phase:
+        if foreign_peak_reset or best_improved or new_phase > current_phase or pos.get("_best_symbol") != sym:
             pos["highest_price"] = highest_price
             pos["phase"] = new_phase
+            pos["_best_symbol"] = sym
             state["position"] = pos
             save_real_account_state(state)
 
@@ -1934,9 +2021,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             print(f"🔒 [1 TRADE/CICLO] Ya se ejecutó 1 trade real este ciclo. {best_symbol} queda en cola para el próximo ciclo.")
             return
     
-    # Null guard on current_price
+    # Null guard on current_price (never fabricate 1.0)
     if not current_price or current_price <= 0:
-        current_price = 1.0
+        current_price = 0.0
 
     
     # AUTOMATIC COMPOUND INTEREST ALLOCATION (SPOT LONG OR FUTURES SHORT - 1 POSITION AT A TIME)
@@ -2013,8 +2100,11 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             return state
 
         active_current_price = get_symbol_price(active_symbol, is_futures=is_short_pos)
-        if not active_current_price:
-            active_current_price = current_price
+        if not active_current_price or active_current_price <= 0:
+            active_current_price = float(current_price or 0.0)
+        if active_current_price <= 0:
+            print(f"⚠️ [CASE 1] Sin precio en vivo válido para {active_symbol}. Esperando siguiente ciclo.")
+            return state
 
         entry = float(active_pos_state.get("entry_price", active_current_price))
         if entry <= 0:
@@ -2150,7 +2240,15 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     save_real_account_state(state)
 
                     try:
-                        diagnose_full_spot_wallet()
+                        refreshed_diag = diagnose_full_spot_wallet()
+                        if isinstance(refreshed_diag, dict):
+                            for _wk in (
+                                "_cached_total_val", "_cached_usdt_free", "_cached_futures_usdt_free",
+                                "_cached_bnb", "_cached_bnb_usd", "current_balance_usd", "net_pnl_usd",
+                                "_futures_enabled", "_futures_last_probe_ts", "_btc_last_price",
+                            ):
+                                if _wk in refreshed_diag:
+                                    state[_wk] = refreshed_diag[_wk]
                     except Exception:
                         pass
 
@@ -2303,12 +2401,14 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             from datetime import datetime as _dt, timezone as _tz_mod
             today_str = _dt.now(_tz_mod.utc).strftime("%Y-%m-%d")
             daily_pnl = state.get("_daily_pnl_usd", 0.0)
-            daily_loss_limit = -0.60  # Max $0.60 loss per day (protege cuenta pequeña de $10 USD)
+            _bal_ref = max(1.0, float(state.get("current_balance_usd", 10.0) or 10.0))
+            daily_loss_limit = -max(0.60, round(_bal_ref * 0.075, 2))
+            daily_warn_limit = round(daily_loss_limit * 0.50, 2)
             if daily_pnl <= daily_loss_limit:
-                print(f"🛑 [LÍMITE DIARIO] Pérdida acumulada hoy ({today_str} UTC): ${daily_pnl:.3f}. Límite: ${daily_loss_limit}. Operaciones pausadas hasta mañana. Preservando capital.")
+                print(f"🛑 [LÍMITE DIARIO] Pérdida acumulada hoy ({today_str} UTC): ${daily_pnl:.3f}. Límite: ${daily_loss_limit:.2f}. Operaciones pausadas hasta mañana. Preservando capital.")
                 return
-            elif daily_pnl < -0.30:
-                print(f"⚠️ [ALERTA DIARIA] Pérdida acumulada hoy ({today_str} UTC): ${daily_pnl:.3f}. Cerca del límite diario. Modo ultra-selectivo activado.")
+            elif daily_pnl < daily_warn_limit:
+                print(f"⚠️ [ALERTA DIARIA] Pérdida acumulada hoy ({today_str} UTC): ${daily_pnl:.3f}. Cerca del límite diario (${daily_loss_limit:.2f}). Modo ultra-selectivo activado.")
 
             # 🎯 META DIARIA ≥ +1.0% COMO HITO SCOREBOARD (NO BLOQUEAR CONTINUACIÓN A+ VALIDADA)
             _cur_bal = state.get("current_balance_usd", 12.0)
@@ -2387,12 +2487,14 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             except Exception:
                 pass
 
-        # Circuit breaker diario por pérdidas reales consecutivas
+        # Circuit breaker diario por pérdidas reales consecutivas (escalado al equity)
         try:
             _daily_losses = state.get("daily_losses", 0)
             _daily_pnl = state.get("_daily_pnl_usd", 0.0)
-            if _daily_losses >= 3 and _daily_pnl <= -0.35:
-                print(f"🔴 [CIRCUIT BREAKER DIARIO] {_daily_losses} pérdidas hoy (PnL: ${_daily_pnl:+.4f}). Pausa hasta mañana UTC.")
+            _bal_ref_cb = max(1.0, float(state.get("current_balance_usd", 10.0) or 10.0))
+            _cb3_limit = -max(0.35, round(_bal_ref_cb * 0.045, 2))
+            if _daily_losses >= 3 and _daily_pnl <= _cb3_limit:
+                print(f"🔴 [CIRCUIT BREAKER DIARIO] {_daily_losses} pérdidas hoy (PnL: ${_daily_pnl:+.4f} <= ${_cb3_limit:.2f}). Pausa hasta mañana UTC.")
                 return
         except Exception:
             pass
@@ -2435,9 +2537,9 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
 
             try:
                 import quant_database
-                is_quar_sql, quar_sql_msg = quant_database.is_symbol_in_quarantine(cand_sym)
+                is_quar_sql, quar_sql_msg = quant_database.is_symbol_in_quarantine(cand_sym, side=cand_side)
                 if is_quar_sql:
-                    print(f"  ⛔ [#{cand_idx}/{total_cands} {cand_sym}] En Cuarentena SQLite: {quar_sql_msg}")
+                    print(f"  ⛔ [#{cand_idx}/{total_cands} {cand_sym} {cand_side}] En Cuarentena SQLite: {quar_sql_msg}")
                     continue
             except Exception:
                 pass
@@ -2458,7 +2560,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 if not ob_info.get("is_orderbook_ok", False) or spread_now > max_spread:
                     print(f"  ⛔ [{cand_sym}] Ordenbook inválido/spread excesivo ({spread_now:.3f}% > {max_spread:.2f}%).")
                     continue
-                if side_vol < 8000.0 and spread_now > 0.15:
+                if side_vol < 8000.0:
                     print(f"  ⛔ [{cand_sym}] Liquidez delgada (Bids=${bid_vol:,.0f} / Asks=${ask_vol:,.0f}).")
                     continue
 
@@ -2490,6 +2592,14 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
 
                 try:
                     live_diag = diagnose_full_spot_wallet()
+                    if isinstance(live_diag, dict):
+                        for _wk in (
+                            "_cached_total_val", "_cached_usdt_free", "_cached_futures_usdt_free",
+                            "_cached_bnb", "_cached_bnb_usd", "current_balance_usd", "net_pnl_usd",
+                            "_futures_enabled", "_futures_last_probe_ts", "_btc_last_price",
+                        ):
+                            if _wk in live_diag:
+                                state[_wk] = live_diag[_wk]
                     live_usdt = float(live_diag.get("_cached_usdt_free", 0.0) or 0.0)
                     fut_usdt = float(live_diag.get("_cached_futures_usdt_free", 0.0) or 0.0)
                     # Si vamos a Spot LONG y quedó USDT libre en Futuros, barrerlo automáticamente a Spot
@@ -2499,6 +2609,14 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                         if isinstance(sw_res, dict) and "tranId" in sw_res:
                             time.sleep(0.4)
                             live_diag = diagnose_full_spot_wallet()
+                            if isinstance(live_diag, dict):
+                                for _wk in (
+                                    "_cached_total_val", "_cached_usdt_free", "_cached_futures_usdt_free",
+                                    "_cached_bnb", "_cached_bnb_usd", "current_balance_usd", "net_pnl_usd",
+                                    "_futures_enabled", "_futures_last_probe_ts", "_btc_last_price",
+                                ):
+                                    if _wk in live_diag:
+                                        state[_wk] = live_diag[_wk]
                             live_usdt = float(live_diag.get("_cached_usdt_free", 0.0) or 0.0)
                             fut_usdt = float(live_diag.get("_cached_futures_usdt_free", 0.0) or 0.0)
                     total_usable = live_usdt + (fut_usdt if cand_side == "SHORT" else 0.0)
@@ -2541,6 +2659,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                             actual_qty = float(sh_res.get("executedQty") or sh_res.get("_fallback_qty") or round((usdt_free * float(_fut_lev)) / actual_ep, 4))
                         state["position"] = {
                             "symbol": cand_sym,
+                            "_best_symbol": cand_sym,
                             "entry_price": actual_ep,
                             "cost_usd": round(actual_qty * actual_ep, 2),
                             "collateral_usd": round(usdt_free, 2),
@@ -2564,6 +2683,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                         }
                         state["status"] = f"🔴 En Vivo SHORT ({cand_sym} @ ${actual_ep:.4f})"
                         state["_cached_usdt_free"] = 0.0
+                        state["_cached_futures_usdt_free"] = 0.0
                         state["last_trade_time"] = now_str
                         save_real_account_state(state)
                         _trade_executed_this_cycle = True
@@ -2589,6 +2709,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                             qty = round(usdt_free / actual_ep, 5)
                         state["position"] = {
                             "symbol": cand_sym,
+                            "_best_symbol": cand_sym,
                             "entry_price": actual_ep,
                             "cost_usd": actual_cost,
                             "side": "LONG",
