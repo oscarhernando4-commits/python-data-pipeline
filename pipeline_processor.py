@@ -504,32 +504,51 @@ def run_infinite_trading_matrix_cycle():
             )
 
             qe_eligible_syms = []
+            _quar_side_pre = "SHORT" if (not allow_long_live) else None
             for s_u in TOP_PAIRS:
                 if not s_u or s_u == "BTCUSDT" or s_u in _BLACKLISTED_TOKENS:
                     continue
                 if _pre_bl.get(s_u, {}).get("tier") == "HARD":
                     continue
+                if not allow_long_live and not api_connector.is_futures_symbol_tradable(s_u, leverage=3):
+                    continue
                 try:
-                    if quant_database.is_symbol_in_quarantine(s_u)[0]:
+                    if quant_database.is_symbol_in_quarantine(s_u, side=_quar_side_pre)[0]:
                         continue
                 except Exception:
                     pass
                 qe_eligible_syms.append(s_u)
 
-            qe_ind_map = {}
+            _has_open_sim_pre = False
             try:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=12) as qe_ex:
-                    fut_map = {qe_ex.submit(_fetch_closed_signal_klines, s, 600, cycle_now_ms): s for s in qe_eligible_syms}
-                    for fut in concurrent.futures.as_completed(fut_map):
-                        sym_k = fut_map[fut]
-                        try:
-                            s1h, s4h = fut.result()
-                            if s1h and s4h:
-                                qe_ind_map[sym_k] = (s1h, s4h)
-                        except Exception:
-                            pass
-            except Exception as e_qef:
-                print(f"⚠️ Error carga paralela velas 1H/4H: {e_qef}")
+                import simulation_engine as _sim_pre
+                _m_pre = _sim_pre.load_matrix()
+                _has_open_sim_pre = any(bool(a.get("position")) for a in _m_pre.get("accounts", []))
+            except Exception:
+                pass
+
+            qe_ind_map = {}
+            _skip_alt_fetch = (not allow_long_live and not macro_qe.get("is_bear", False) and not _has_open_sim_pre)
+            if _skip_alt_fetch:
+                print(
+                    f"⚡ [MODO SOLO FUTUROS] Régimen BTC={macro_qe['regime']} (sin BEAR_CRASH ni sims abiertas) — "
+                    f"omitiendo descarga 1H/4H de {len(qe_eligible_syms)} alts para proteger cuota/latencia.",
+                    flush=True,
+                )
+            else:
+                try:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as qe_ex:
+                        fut_map = {qe_ex.submit(_fetch_closed_signal_klines, s, 600, cycle_now_ms): s for s in qe_eligible_syms}
+                        for fut in concurrent.futures.as_completed(fut_map):
+                            sym_k = fut_map[fut]
+                            try:
+                                s1h, s4h = fut.result()
+                                if s1h and s4h:
+                                    qe_ind_map[sym_k] = (s1h, s4h)
+                            except Exception:
+                                pass
+                except Exception as e_qef:
+                    print(f"⚠️ Error carga paralela velas 1H/4H: {e_qef}")
 
             if btc_1h_ind and btc_4h_ind:
                 symbol_analysis_map["BTCUSDT"] = _build_qe_symbol_entry("BTCUSDT", btc_1h_ind, btc_4h_ind)
@@ -562,15 +581,31 @@ def run_infinite_trading_matrix_cycle():
                         continue
                     elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(
                         csym,
-                        collateral_usd=(max(0.0, avail_fut_collat - 0.05) if avail_fut_collat > 0 else None),
+                        collateral_usd=(max(0.0, avail_fut_collat - 0.05) if avail_fut_collat >= 5.0 else None),
                         leverage=3,
                     ):
                         diag_reasons.append(f"SIN_CONTRATO_FUTURES({csym})")
                     else:
+                        is_quar_dir = False
+                        quar_dir_msg = ""
+                        try:
+                            is_quar_dir, quar_dir_msg = quant_database.is_symbol_in_quarantine(csym, side=qe_sig["side"])
+                        except Exception:
+                            pass
+                        if is_quar_dir:
+                            diag_reasons.append(quar_dir_msg)
+                            proximity_candidates.append({
+                                "sym": csym,
+                                "rank": idx,
+                                "score": symbol_analysis_map.get(csym, {}).get("score", 50),
+                                "diag": ", ".join(diag_reasons[:2]),
+                            })
+                            continue
+
                         news_veto_msg = None
                         try:
                             import macro_mcp_gateway as _mmcp
-                            _nv = _mmcp.get_news_and_black_swan_sentinel(csym)
+                            _nv = _mmcp.get_news_and_black_swan_sentinel(csym, side=qe_sig["side"])
                             if _nv.get("symbol_veto", False):
                                 news_veto_msg = _nv.get("veto_reason", "VetoNoticiaCisneNegro")
                         except Exception:
@@ -799,8 +834,29 @@ def run_infinite_trading_matrix_cycle():
             explicit_ai_veto = (not is_ai_approved and ai_action == "HOLD" and not ai_offline and gemini_res.get("confidence", 0) >= 80)
 
             if explicit_ai_veto:
-                print(f"🔒 [VETO EXPLÍCITO GEMINI] Comité vetó {target_sym} con confianza {gemini_res.get('confidence')}% ({gemini_res.get('reasoning')}). Capital preservado.")
-                api_connector.evaluate_and_trade_real_money(best_symbol=None, best_score=50, current_price=0.0, is_bearish=True, candidates_list=None)
+                if ai_symbol in cand_syms and len(candidates_for_gemini) > 1:
+                    remaining_cands = [c for c in candidates_for_gemini if c["symbol"] != ai_symbol]
+                    next_top = remaining_cands[0]
+                    next_qe = next_top.get("quant_edge", qe_meta)
+                    next_side = next_qe.get("side", "LONG")
+                    next_px = next_qe.get("price") or symbol_analysis_map.get(next_top["symbol"], {}).get("price", 0.0)
+                    next_sc = int(next_qe.get("score", next_top.get("score", 86)))
+                    print(
+                        f"🔒 [VETO ESPECÍFICO GEMINI] Comité vetó {ai_symbol} ({gemini_res.get('confidence')}%). "
+                        f"Cascada automática al siguiente finalista validado: {next_top['symbol']} ({next_side} @ ${next_px:.4f}).",
+                        flush=True,
+                    )
+                    api_connector.evaluate_and_trade_real_money(
+                        best_symbol=next_top["symbol"],
+                        best_score=next_sc,
+                        current_price=next_px,
+                        is_bearish=(next_side == "SHORT"),
+                        is_learned_signal=False,
+                        candidates_list=remaining_cands,
+                    )
+                else:
+                    print(f"🔒 [VETO EXPLÍCITO GEMINI] Comité vetó {target_sym} con confianza {gemini_res.get('confidence')}% ({gemini_res.get('reasoning')}). Capital preservado.")
+                    api_connector.evaluate_and_trade_real_money(best_symbol=None, best_score=50, current_price=0.0, is_bearish=True, candidates_list=None)
             else:
                 print(
                     f"💰 [EJECUCIÓN QUANT DUAL] {target_sym} | {target_qe.get('setup', 'QUANT')} ({target_side}) @ ${target_px:.4f} | "

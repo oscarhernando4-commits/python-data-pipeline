@@ -291,14 +291,15 @@ def export_intelligence_matrix() -> dict:
         
     return matrix_data
 
-def is_symbol_in_quarantine(symbol: str) -> tuple:
+def is_symbol_in_quarantine(symbol: str, side: str = None) -> tuple:
     """
     Cuarentena limpia basada únicamente en real_trades de la era QuantEdge (>= Nov 27 UTC):
     - SIN veto post-WIN (los líderes ganadores pueden continuar en siguientes velas).
-    - SIN veto cruzado tras 1 sola pérdida (el cooldown direccional de 18h vive en api_connector).
+    - Direccional cuando `side` ('LONG' o 'SHORT') se especifica (evita bloquear SHORT por pérdidas LONG).
     - Bloquea 48h solo si acumula >= 2 pérdidas reales recientes en las últimas 48h.
     """
     sym = symbol.upper()
+    side_norm = str(side).upper().strip() if side else None
     conn = None
     try:
         init_db()
@@ -307,15 +308,23 @@ def is_symbol_in_quarantine(symbol: str) -> tuple:
         now = time.time()
         cutoff_48h = max(QE_REAL_EPOCH_MS, int((now - 172800) * 1000))
 
-        cur.execute("""
-        SELECT result, timestamp_ms, pnl_pct FROM real_trades
-        WHERE symbol = ? AND result = 'LOSS' AND timestamp_ms >= ?
-        ORDER BY timestamp_ms DESC
-        """, (sym, cutoff_48h))
+        if side_norm in ("LONG", "SHORT"):
+            cur.execute("""
+            SELECT result, timestamp_ms, pnl_pct FROM real_trades
+            WHERE symbol = ? AND UPPER(side) = ? AND result = 'LOSS' AND timestamp_ms >= ?
+            ORDER BY timestamp_ms DESC
+            """, (sym, side_norm, cutoff_48h))
+        else:
+            cur.execute("""
+            SELECT result, timestamp_ms, pnl_pct FROM real_trades
+            WHERE symbol = ? AND result = 'LOSS' AND timestamp_ms >= ?
+            ORDER BY timestamp_ms DESC
+            """, (sym, cutoff_48h))
         losses_48h = cur.fetchall()
         if len(losses_48h) >= 2:
             hours_ago = round((now - (losses_48h[0]["timestamp_ms"] / 1000.0)) / 3600.0, 1)
-            return True, f"🚫 CUARENTENA MULTI-LOSS 48H: {sym} acumula {len(losses_48h)} pérdidas reales recientes (última hace {hours_ago}h)."
+            dir_lbl = f" {side_norm}" if side_norm else ""
+            return True, f"🚫 CUARENTENA MULTI-LOSS 48H: {sym}{dir_lbl} acumula {len(losses_48h)} pérdidas reales recientes (última hace {hours_ago}h)."
     except Exception:
         pass
     finally:
@@ -406,6 +415,7 @@ def compile_all_dna_profiles():
         """, (now_str,))
 
         # 2. Estadísticas PURAS de operaciones reales QuantEdge (>= Nov 27 UTC)
+        # (EXCLUSIVO real_trades: elimina contaminación por clones sim_trades en crypto_dna_profiles)
         cur.execute("""
         SELECT
             symbol,
@@ -418,44 +428,22 @@ def compile_all_dna_profiles():
         WHERE timestamp_ms >= ?
         GROUP BY symbol
         """, (QE_REAL_EPOCH_MS,))
-        real_stats_map = {r["symbol"].upper(): dict(r) for r in cur.fetchall()}
+        real_rows = cur.fetchall()
 
-        # 3. Agrupar estadísticas limpias (real >= Nov 27 + sim QE_4.1 >= Dec 02)
-        cur.execute("""
-        SELECT
-            symbol,
-            COUNT(*) as total,
-            SUM(CASE WHEN result = 'WIN' THEN 1 ELSE 0 END) as wins,
-            SUM(CASE WHEN result = 'LOSS' THEN 1 ELSE 0 END) as losses,
-            SUM(pnl_usd) as net_pnl,
-            AVG(CASE WHEN pnl_pct > 0 THEN pnl_pct ELSE NULL END) as avg_win,
-            AVG(hold_min) as avg_hold
-        FROM (
-            SELECT symbol, result, pnl_usd, pnl_pct, 45.0 as hold_min FROM real_trades WHERE timestamp_ms >= ?
-            UNION ALL
-            SELECT symbol, result, pnl_usd, pnl_pct, hold_min FROM sim_trades WHERE timestamp_ms >= ?
-        )
-        GROUP BY symbol
-        """, (QE_REAL_EPOCH_MS, QE_SIM_EPOCH_MS))
-        sim_rows = cur.fetchall()
-        
-        for r in sim_rows:
-            sym = r["symbol"].upper()
+        for r_real in real_rows:
+            sym = r_real["symbol"].upper()
             clean_sym = sym.replace("USDT", "")
             sec = TOKEN_SECTOR_MAP.get(clean_sym, "L1")
-            
-            # Si el símbolo tiene historial REAL, el historial real manda sobre cualquier simulación
-            r_real = real_stats_map.get(sym)
-            if r_real and r_real["total"] >= 2:
-                total = r_real["total"]
-                wins = r_real["wins"] or 0
-                losses = r_real["losses"] or 0
-                net_pnl = round(r_real["net_pnl"] or 0.0, 4)
-                wr = round(wins / max(total, 1) * 100.0, 1)
-                avg_win = round(r_real["avg_win"] or 1.00, 2)
-                avg_hold = round(r["avg_hold"] or 45.0, 1)
-                
-                # Calificación estricta basada 100% en dinero real
+
+            total = r_real["total"] or 0
+            wins = r_real["wins"] or 0
+            losses = r_real["losses"] or 0
+            net_pnl = round(r_real["net_pnl"] or 0.0, 4)
+            wr = round(wins / max(total, 1) * 100.0, 1)
+            avg_win = round(r_real["avg_win"] or 1.00, 2)
+            avg_hold = 45.0
+
+            if total >= 2:
                 if wr >= 70.0:
                     tier = "💎 A+ ÉLITE"
                 elif wr >= 50.0:
@@ -465,21 +453,7 @@ def compile_all_dna_profiles():
                 else:
                     tier = "🔵 B BALANCED"
             else:
-                total = r["total"]
-                wins = r["wins"] or 0
-                losses = r["losses"] or 0
-                net_pnl = round(r["net_pnl"] or 0.0, 4)
-                wr = round(wins / max(total, 1) * 100.0, 1)
-                avg_win = round(r["avg_win"] or 1.00, 2)
-                avg_hold = round(r["avg_hold"] or 45.0, 1)
-                
-                # Calificación simulada (conservadora para nuevos)
-                if wr >= 65.0 and total >= 5:
-                    tier = "🟢 A SÓLIDO"
-                elif wr < 40.0 and total >= 2:
-                    tier = "☠️ TÓXICO"
-                else:
-                    tier = "🔵 B BALANCED"
+                tier = "🔵 B BALANCED"
             
             # Cima típica recomendada: entre 0.75% y 1.25% según su comportamiento histórico
             rec_target = max(0.75, min(1.30, avg_win * 0.90))

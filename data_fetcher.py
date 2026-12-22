@@ -82,7 +82,7 @@ def update_top_pairs(force_refresh: bool = False):
             top_100_pairs.append(binance_sym)
             
     if len(top_100_pairs) > 0:
-        with open("top_100_pairs.json", "w", encoding="utf-8") as f:
+        with open(pairs_file, "w", encoding="utf-8") as f:
             json.dump(top_100_pairs, f, indent=4)
         print(f"✅ Saved {len(top_100_pairs)} OFFICIAL Top 100 CMC pairs (NO backfill). Non-Binance tokens excluded.")
         print(f"Top 5 Oficial: {top_100_pairs[:5]}")
