@@ -1,14 +1,13 @@
 {
   "stats": {
-    "total_trades": 325,
+    "total_trades": 326,
     "wins": 203,
-    "losses": 122,
-    "win_rate_pct": 62.46,
-    "total_pnl_usd": 1.8791
+    "losses": 123,
+    "win_rate_pct": 62.27,
+    "total_pnl_usd": 1.4946
   },
   "learned_rules": {
     "blocked_patterns": [
-      "BLOCK LONG when Vol1M:Dead(<0.70x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on PEPEUSDT)",
       "BLOCK LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on NEXOUSDT)",
       "BLOCK LONG when Vol1M:Explosive(>=2.0x) + OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on STRKUSDT)",
       "BLOCK LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on DOTUSDT)",
@@ -27,7 +26,8 @@
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on CRVUSDT)",
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on SEIUSDT)",
       "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on XRPUSDT)",
-      "BLOCK LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:TRANSITION (Lost on PEPEUSDT)"
+      "BLOCK LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:TRANSITION (Lost on PEPEUSDT)",
+      "BLOCK SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Lost on OPUSDT)"
     ],
     "boosted_patterns": [
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Won on TRUMPUSDT)",
@@ -7540,6 +7540,30 @@
       "hold_min": 841.5,
       "notes": "Time-Stop 14h (Actual +2.29%)",
       "context": {}
+    },
+    {
+      "timestamp": "2026-12-22 05:02:35",
+      "timestamp_ms": 1797915755549,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "OPUSDT",
+      "side": "SHORT",
+      "entry_price": 0.05846,
+      "exit_price": 0.0593,
+      "pnl_usd": -0.3845,
+      "result": "LOSS",
+      "notes": "Real SHORT exited via Time-Stop 8h (Actual -1.44%) (Bruto: -1.44%, Fee: -0.12%, Neto: -1.56%)",
+      "context": {
+        "score": 91,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.1863,
+        "vol_surge": 1.79,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
     }
   ],
   "real_history": [
@@ -15329,6 +15353,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 1.284,
         "vol_surge": 1.57,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "DISTRIBUTING",
+        "macro_trend_4h": "BEAR_CRASH"
+      }
+    },
+    {
+      "timestamp": "2026-12-22 05:02:35",
+      "timestamp_ms": 1797915755549,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "OPUSDT",
+      "side": "SHORT",
+      "entry_price": 0.05846,
+      "exit_price": 0.0593,
+      "pnl_usd": -0.3845,
+      "result": "LOSS",
+      "notes": "Real SHORT exited via Time-Stop 8h (Actual -1.44%) (Bruto: -1.44%, Fee: -0.12%, Neto: -1.56%)",
+      "context": {
+        "score": 91,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.1863,
+        "vol_surge": 1.79,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "DISTRIBUTING",
