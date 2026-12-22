@@ -193,14 +193,14 @@ def get_next_gemini_key():
     return key
 
 QUANT_GEMINI_MODELS = [
-    ("gemini-4-hydrogen", {"thinkingConfig": {"thinkingLevel": "low"}}),
     ("gemini-3.5-flash-lite", {"thinkingConfig": {"thinkingLevel": "minimal"}}),
+    ("gemini-flash-lite-latest", {}),
     ("gemini-2.5-flash-lite", {}),
-    ("gemini-3.1-flash-lite", {}),
+    ("gemini-4-hydrogen", {"thinkingConfig": {"thinkingLevel": "low"}}),
 ]
 
 
-def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fields=("selected_symbol",), timeout=12):
+def _post_gemini_json_for_key(model_name, key, keys_pool, payload, required_fields=("selected_symbol",), timeout=6):
     """Post a JSON prompt to Gemini REST with one key and classify HTTP 400/401/403/404/429/503 cleanly."""
     all_raw = _get_all_raw_gemini_keys()
     key_label = get_key_label(key, all_raw if all_raw else keys_pool)
@@ -420,7 +420,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         )
 
     print(
-        f"✅ [Comité Cuántico QuantEdge] Consultando Gemini AI (4 Hydrogen -> 3.5/2.5 Flash-Lite, {len(keys_pool)} claves) "
+        f"✅ [Comité Cuántico QuantEdge] Consultando Gemini AI (3.5/Latest/2.5 Flash-Lite -> 4 Hydrogen, {len(keys_pool)} claves) "
         f"para TOP {len(candidates_data_list)}...",
         flush=True,
     )
@@ -472,10 +472,10 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         model_name, key, model_payload = args
         return _post_gemini_json_for_key(
             model_name, key, keys_pool, model_payload,
-            required_fields=("selected_symbol",), timeout=12,
+            required_fields=("selected_symbol",), timeout=6,
         )
 
-    MAX_KEY_ATTEMPTS = 5
+    MAX_KEY_ATTEMPTS = 3
     for model_name, extra_cfg in QUANT_GEMINI_MODELS:
         keys_available = get_gemini_api_keys(allow_fallback=False)
         if not keys_available:
