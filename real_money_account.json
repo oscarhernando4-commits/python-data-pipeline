@@ -17,7 +17,7 @@
     "side": "SHORT",
     "setup": "BEAR_SHORT",
     "quantity": 0.2,
-    "highest_price": 90.18092660761214,
+    "highest_price": 89.98383258,
     "phase": 1,
     "initial_sl_pct": -1.7,
     "target_tp_pct": 3.0,
@@ -30,8 +30,8 @@
     "macro_regime": "BEAR_CRASH",
     "entry_time_ms": 1797953780167,
     "btc_entry_price": 45500.75,
-    "holding_cycles": 1,
-    "volatility_regime": "F1 Proteccion ATR (Cima +0.09% | SL -1.70%)"
+    "holding_cycles": 15,
+    "volatility_regime": "F1 Proteccion ATR (Cima +0.31% | SL -1.70%)"
   },
   "last_trade_time": "26-12-22<br>15:36",
   "status": "🔴 En Vivo SHORT (AAVEUSDT @ $90.2600)",
