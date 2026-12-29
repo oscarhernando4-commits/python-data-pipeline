@@ -99,7 +99,14 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
     pos_cost = float(pos_state.get("cost_usd", 0.0))
 
     pos_side = pos_state.get("side", "LONG")
-    venue_label = "Binance Futuros 3x SHORT" if pos_side == "SHORT" else "Binance Spot LONG"
+    is_fut_pos = api_connector.is_futures_position(pos_state)
+    pos_lev = int(pos_state.get("leverage", 3 if pos_side == "SHORT" else (2 if is_fut_pos else 1)) or 1)
+    if pos_side == "SHORT":
+        venue_label = f"Binance Futuros {pos_lev}x SHORT"
+    elif is_fut_pos:
+        venue_label = f"Binance Futuros {pos_lev}x LONG"
+    else:
+        venue_label = "Binance Spot LONG"
 
     print("\n" + "=" * 70, flush=True)
     print("🛡️ [MODO GUARDIÁN SNIPER 100% DEDICADO ACTIVADO]", flush=True)
@@ -183,7 +190,14 @@ def run_focused_position_guardian(max_duration_secs: int = 14400):
             # 📊 Resumen Ejecutivo cada 30 segundos para máxima tranquilidad y claridad
             if tick % 30 == 0:
                 hb_side = hb.get("side", "LONG")
-                hb_venue = "Binance Futuros 3x SHORT" if hb_side == "SHORT" else "Binance Spot LONG"
+                hb_is_fut = bool(hb.get("is_futures", is_fut_pos or hb_side == "SHORT"))
+                hb_lev = int(hb.get("leverage", pos_lev) or pos_lev)
+                if hb_side == "SHORT":
+                    hb_venue = f"Binance Futuros {hb_lev}x SHORT"
+                elif hb_is_fut:
+                    hb_venue = f"Binance Futuros {hb_lev}x LONG"
+                else:
+                    hb_venue = "Binance Spot LONG"
                 print(f"   ──────────────────────────────────────────────────────────────────", flush=True)
                 print(f"   📊 [ESTADO GUARDIÁN | T+{tick}s ({time_label})] {hb['symbol']} en {hb_venue}:", flush=True)
                 print(f"      💵 Precio: {p_fmt} (Entrada: ${ent_px:.4f}) | PnL Flotante: {pnl_sign}{hb['pnl_pct']:.2f}%", flush=True)
@@ -506,9 +520,12 @@ def main():
             _sym_p = _pos.get("symbol", "?")
             _side_p = _pos.get("side", "LONG")
             _is_short_p = (_side_p == "SHORT")
-            _px_p = _ac_recap.get_symbol_price(_sym_p, is_futures=_is_short_p) or _entry
+            _is_fut_p = _ac_recap.is_futures_position(_pos)
+            _lev_p = int(_pos.get("leverage", 3 if _is_short_p else (2 if _is_fut_p else 1)) or 1)
+            _venue_p = f"Binance Futuros {_lev_p}x {_side_p}" if _is_fut_p else f"Binance Spot {_side_p}"
+            _px_p = _ac_recap.get_symbol_price(_sym_p, is_futures=_is_fut_p) or _entry
             _pnl_p = (((_entry - _px_p) / _entry * 100) if _is_short_p else ((_px_p - _entry) / _entry * 100)) if _entry > 0 else 0
-            print(f"  📌 Posición activa: {_sym_p} {_side_p} | Entrada ${_entry:.4f} | PnL {_pnl_p:+.2f}%", flush=True)
+            print(f"  📌 Posición activa ({_venue_p}): {_sym_p} {_side_p} | Entrada ${_entry:.4f} | PnL {_pnl_p:+.2f}%", flush=True)
         else:
             print(f"  📌 Sin posición activa — 100% USDT protegido", flush=True)
         print(f"  🔷 BTC: ${_btc_px:,.0f} | RSI1H: {_btc_rsi:.1f} | Modo: {_btc_mode}", flush=True)

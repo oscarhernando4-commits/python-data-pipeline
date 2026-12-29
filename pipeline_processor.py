@@ -487,6 +487,7 @@ def run_infinite_trading_matrix_cycle():
             macro_qe = quant_edge_engine.detect_macro_regime(btc_1h_ind, btc_4h_ind)
             allow_short_live = api_connector.is_futures_trading_enabled()
             allow_long_live = bool(quant_edge_engine.SPOT_LONG_ENABLED)
+            allow_fut_long_live = bool(getattr(quant_edge_engine, "FUTURES_LONG_ENABLED", False)) and allow_short_live
             cd_map_real = real_st_check.get("_symbol_side_cooldown", {}) if isinstance(real_st_check, dict) else {}
             avail_fut_collat = (
                 float((real_st_check.get("_cached_usdt_free", 0.0) or 0.0))
@@ -499,12 +500,13 @@ def run_infinite_trading_matrix_cycle():
                 f"Régimen={macro_qe['regime']} | 4H_RSI={macro_qe.get('btc_rsi_4h', 50):.1f} | "
                 f"1H_Ret={macro_qe.get('btc_1h_ret', 0):+.2f}% | "
                 f"Spot_LONG={'ACTIVO (:00)' if allow_long_live else 'OFF (USDT Protegido)'} | "
+                f"Futures_LONG={'ACTIVO (2x RS_BREAK :00)' if allow_fut_long_live else 'OFF'} | "
                 f"Futures_SHORT={'ACTIVO (3x :00/:30)' if allow_short_live else 'OFF'}",
                 flush=True
             )
 
             qe_eligible_syms = []
-            _quar_side_pre = "SHORT" if (not allow_long_live) else None
+            _quar_side_pre = "SHORT" if macro_qe.get("is_bear", False) else ("LONG" if (allow_long_live or allow_fut_long_live) else "SHORT")
             for s_u in TOP_PAIRS:
                 if not s_u or s_u == "BTCUSDT" or s_u in _BLACKLISTED_TOKENS:
                     continue
@@ -528,10 +530,16 @@ def run_infinite_trading_matrix_cycle():
                 pass
 
             qe_ind_map = {}
-            _skip_alt_fetch = (not allow_long_live and not macro_qe.get("is_bear", False) and not _has_open_sim_pre)
+            _should_fetch_alts = (
+                _has_open_sim_pre
+                or (macro_qe.get("is_bear", False) and allow_short_live)
+                or (macro_qe.get("is_bull", False) and (allow_long_live or (allow_fut_long_live and not is_half_hour_close)))
+                or (not macro_qe.get("is_bear", False) and not macro_qe.get("is_bull", False) and allow_long_live)
+            )
+            _skip_alt_fetch = not _should_fetch_alts
             if _skip_alt_fetch:
                 print(
-                    f"⚡ [MODO SOLO FUTUROS] Régimen BTC={macro_qe['regime']} (sin BEAR_CRASH ni sims abiertas) — "
+                    f"⚡ [MODO SOLO FUTUROS] Régimen BTC={macro_qe['regime']} (barra {':30' if is_half_hour_close else ':00'}, sin ventana activa ni sims abiertas) — "
                     f"omitiendo descarga 1H/4H de {len(qe_eligible_syms)} alts para proteger cuota/latencia.",
                     flush=True,
                 )
@@ -572,17 +580,18 @@ def run_infinite_trading_matrix_cycle():
                         btc_4h=btc_4h_ind,
                         allow_short=allow_short_live,
                         allow_long=allow_long_live,
+                        allow_futures_long=(allow_fut_long_live and not is_half_hour_close),
                         cooldown_map=cd_map_real,
                         now_sec=now_sec_eval,
                     )
                     if qe_sig is None:
                         diag_reasons.append(f"SIN_SETUP_{macro_qe['regime']}")
-                    elif (not allow_long_live or is_half_hour_close) and qe_sig["side"] != "SHORT":
+                    elif qe_sig["side"] == "LONG" and (is_half_hour_close or (not allow_long_live and not allow_fut_long_live)):
                         continue
-                    elif qe_sig["side"] == "SHORT" and not api_connector.is_futures_symbol_tradable(
+                    elif (qe_sig["side"] == "SHORT" or qe_sig.get("venue") == "FUTURES") and not api_connector.is_futures_symbol_tradable(
                         csym,
                         collateral_usd=(max(0.0, avail_fut_collat - 0.05) if avail_fut_collat >= 5.0 else None),
-                        leverage=3,
+                        leverage=int(qe_sig.get("leverage", 3 if qe_sig["side"] == "SHORT" else 2)),
                     ):
                         diag_reasons.append(f"SIN_CONTRATO_FUTURES({csym})")
                     else:
