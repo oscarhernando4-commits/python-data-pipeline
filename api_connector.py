@@ -1160,21 +1160,36 @@ def get_exact_real_entry_price(symbol):
         print(f"Error fetching exact trades for {symbol}: {e}")
     return None, None, None
 
-def _adopt_orphan_futures_short(orphan_pos: dict, state: dict):
-    """Auto-adopt an unmonitored open Futures SHORT and ensure exchange SL/TP algo orders exist."""
+def is_futures_position(pos: dict) -> bool:
+    """Return True if a persisted position dict represents a USD-M Futures position (SHORT or Futures LONG)."""
+    return bool(isinstance(pos, dict) and (pos.get("side") == "SHORT" or pos.get("venue") == "FUTURES" or pos.get("is_futures")))
+
+
+def _adopt_orphan_futures_position(orphan_pos: dict, state: dict):
+    """Auto-adopt an unmonitored open Futures position (SHORT or LONG) and ensure exchange SL/TP algo orders exist."""
     fut_s = str(orphan_pos.get("symbol", "")).upper().strip()
     if fut_s.startswith("1000") and fut_s[4:] in _FUTURES_1000_ALIASES:
         sym = fut_s[4:]
     else:
         sym = fut_s
     entry_p = float(orphan_pos.get("entryPrice", 0.0) or 0.0)
-    qty = abs(float(orphan_pos.get("positionAmt", 0.0) or 0.0))
+    raw_amt = float(orphan_pos.get("positionAmt", 0.0) or 0.0)
+    qty = abs(raw_amt)
     if not sym or entry_p <= 0 or qty <= 0:
         return False
 
+    is_long = raw_amt > 0.0
+    side_str = "LONG" if is_long else "SHORT"
+    setup_str = "RS_BREAK" if is_long else "BEAR_SHORT"
+    default_lev = 2 if is_long else 3
+    max_hold_h = 24.0 if is_long else 8.0
+
     mark_p = float(orphan_pos.get("markPrice") or 0.0)
-    best_p = min(entry_p, mark_p) if mark_p > 0 else entry_p
-    lev = max(1, int(float(orphan_pos.get("leverage", 3) or 3)))
+    if is_long:
+        best_p = max(entry_p, mark_p) if mark_p > 0 else entry_p
+    else:
+        best_p = min(entry_p, mark_p) if mark_p > 0 else entry_p
+    lev = max(1, int(float(orphan_pos.get("leverage", default_lev) or default_lev)))
     collat = float(orphan_pos.get("isolatedMargin") or orphan_pos.get("isolatedWallet") or (qty * entry_p / lev))
     entry_ms = int(orphan_pos.get("updateTime") or int(time.time() * 1000))
     pos_side = str(orphan_pos.get("positionSide") or "BOTH").upper()
@@ -1189,20 +1204,25 @@ def _adopt_orphan_futures_short(orphan_pos: dict, state: dict):
         "cost_usd": round(qty * entry_p, 2),
         "collateral_usd": round(collat, 2),
         "leverage": lev,
-        "side": "SHORT",
-        "setup": "BEAR_SHORT",
+        "venue": "FUTURES",
+        "is_futures": True,
+        "side": side_str,
+        "setup": setup_str,
         "phase": 1,
         "initial_sl_pct": -1.8,
         "target_tp_pct": 3.2,
-        "max_hold_hours": 8.0,
+        "max_hold_hours": max_hold_h,
         "atr_pct_1h": 1.0,
         "atr_pct_15m": 1.0,
         "entry_time_ms": entry_ms,
         "btc_entry_price": get_symbol_price("BTCUSDT", is_futures=False) or 0.0,
     }
-    state["status"] = f"🔴 En Vivo SHORT ({sym} @ {price_fmt(entry_p)}) [Auto-Adoptada]"
+    if is_long:
+        state["status"] = f"🟢 En Vivo FUTURES LONG {lev}x ({sym} @ {price_fmt(entry_p)}) [Auto-Adoptada]"
+    else:
+        state["status"] = f"🔴 En Vivo SHORT ({sym} @ {price_fmt(entry_p)}) [Auto-Adoptada]"
     print(
-        f"🎯 [AUTO-ADOPCIÓN FUTUROS] Posición SHORT huérfana detectada: {sym} ({fut_s}) "
+        f"🎯 [AUTO-ADOPCIÓN FUTUROS] Posición {side_str} huérfana detectada: {sym} ({fut_s}) "
         f"| qty={qty} @ {price_fmt(entry_p)} | lev={lev}x | colateral~${collat:.2f} USD.",
         flush=True,
     )
@@ -1215,20 +1235,28 @@ def _adopt_orphan_futures_short(orphan_pos: dict, state: dict):
             sym_map = _get_futures_exchange_info()
             sym_info = sym_map.get(fut_s) or {}
             _, _, tick_str, _ = _extract_futures_symbol_filters(sym_info)
-            sl_str = _quantize_by_step(entry_p * (1.0 + 0.018 * 1.15), tick_str)
-            tp_str = _quantize_by_step(entry_p * (1.0 - 0.032), tick_str)
+            if is_long:
+                sl_str = _quantize_by_step(entry_p * (1.0 - 0.018 * 1.15), tick_str)
+                tp_str = _quantize_by_step(entry_p * (1.0 + 0.032), tick_str)
+                close_algo_side = "SELL"
+                hedge_ps = "LONG"
+            else:
+                sl_str = _quantize_by_step(entry_p * (1.0 + 0.018 * 1.15), tick_str)
+                tp_str = _quantize_by_step(entry_p * (1.0 - 0.032), tick_str)
+                close_algo_side = "BUY"
+                hedge_ps = "SHORT"
             for lbl, stop_str, o_type in (("SL", sl_str, "STOP_MARKET"), ("TP", tp_str, "TAKE_PROFIT_MARKET")):
                 algo_params = {
                     "algoType": "CONDITIONAL",
                     "symbol": fut_s,
-                    "side": "BUY",
+                    "side": close_algo_side,
                     "type": o_type,
                     "triggerPrice": stop_str,
                     "closePosition": "true",
                     "workingType": "MARK_PRICE",
                 }
-                if pos_side == "SHORT":
-                    algo_params["positionSide"] = "SHORT"
+                if pos_side == hedge_ps:
+                    algo_params["positionSide"] = hedge_ps
                 sr = _futures_signed_request("POST", "/fapi/v1/algoOrder", algo_params)
                 sj = sr.json() if sr is not None else {}
                 cid = (sj.get("algoId") or sj.get("orderId")) if isinstance(sj, dict) else None
@@ -1239,6 +1267,9 @@ def _adopt_orphan_futures_short(orphan_pos: dict, state: dict):
     except Exception as _ae:
         print(f"  ⚠️ [AUTO-ADOPCIÓN SL/TP] Nota verificación en {fut_s}: {_ae}", flush=True)
     return True
+
+
+_adopt_orphan_futures_short = _adopt_orphan_futures_position
 
 
 def diagnose_full_spot_wallet():
@@ -1341,29 +1372,36 @@ def diagnose_full_spot_wallet():
             state["status"] = f"🔵 En Vivo LONG ({primary['symbol']} @ {price_fmt(final_entry)})"
             print(f"🎯 [AUTO-ADOPCIÓN EXACTA] Posición en {primary['symbol']} adoptada con precio real Binance: {price_fmt(final_entry)} (Costo: ${final_cost} USD).")
     else:
-        # Check open Futures SHORT if enabled (verify HTTP 200 before auto-clear; auto-adopt orphans)
-        if current_pos and current_pos.get("side") == "SHORT":
+        # Check open Futures position (SHORT or Futures LONG) if enabled; never fall into Spot auto-clear for Futures LONG
+        if is_futures_position(current_pos):
             try:
                 if is_futures_trading_enabled():
                     _pos_sym = current_pos.get("symbol", "")
+                    _pos_side = str(current_pos.get("side", "SHORT")).upper()
                     _fut_sym_chk = resolve_futures_symbol(_pos_sym)
                     p_res = _signed_request_with_fixie_retry("GET", f"{FAPI_URL}/fapi/v2/positionRisk", timeout=10)
                     if p_res is not None and p_res.status_code == 200:
                         f_pos_list = p_res.json()
                         if isinstance(f_pos_list, list):
-                            still_short = next(
-                                (p for p in f_pos_list if p.get("symbol") in (_pos_sym, _fut_sym_chk) and float(p.get("positionAmt", 0)) < 0),
-                                None,
-                            )
-                            if not still_short:
-                                print(f"🧹 [AUTO-LIMPIEZA FUTUROS] SHORT en {_pos_sym} ({_fut_sym_chk}) ya cerrado en Binance Futures. Cancelando órdenes residuales y barriendo USDT...")
+                            if _pos_side == "LONG":
+                                still_open = next(
+                                    (p for p in f_pos_list if p.get("symbol") in (_pos_sym, _fut_sym_chk) and float(p.get("positionAmt", 0)) > 0),
+                                    None,
+                                )
+                            else:
+                                still_open = next(
+                                    (p for p in f_pos_list if p.get("symbol") in (_pos_sym, _fut_sym_chk) and float(p.get("positionAmt", 0)) < 0),
+                                    None,
+                                )
+                            if not still_open:
+                                print(f"🧹 [AUTO-LIMPIEZA FUTUROS] {_pos_side} en {_pos_sym} ({_fut_sym_chk}) ya cerrado en Binance Futures. Cancelando órdenes residuales y barriendo USDT...")
                                 _cleanup_futures_symbol_and_sweep(_fut_sym_chk)
-                                other_shorts = [
+                                other_open = [
                                     p for p in f_pos_list
-                                    if float(p.get("positionAmt", 0) or 0) < 0 and float(p.get("entryPrice", 0) or 0) > 0
+                                    if abs(float(p.get("positionAmt", 0) or 0)) > 0 and float(p.get("entryPrice", 0) or 0) > 0
                                 ]
-                                if other_shorts:
-                                    _adopt_orphan_futures_short(other_shorts[0], state)
+                                if other_open:
+                                    _adopt_orphan_futures_position(other_open[0], state)
                                 else:
                                     state["position"] = None
                                     state["status"] = "🟦 Buscando Entrada A+"
@@ -1376,15 +1414,15 @@ def diagnose_full_spot_wallet():
                     if p_res is not None and p_res.status_code == 200:
                         f_pos_list = p_res.json()
                         if isinstance(f_pos_list, list):
-                            open_shorts = [
+                            open_futs = [
                                 p for p in f_pos_list
-                                if float(p.get("positionAmt", 0) or 0) < 0 and float(p.get("entryPrice", 0) or 0) > 0
+                                if abs(float(p.get("positionAmt", 0) or 0)) > 0 and float(p.get("entryPrice", 0) or 0) > 0
                             ]
-                            if open_shorts:
-                                _adopt_orphan_futures_short(open_shorts[0], state)
+                            if open_futs:
+                                _adopt_orphan_futures_position(open_futs[0], state)
             except Exception:
                 pass
-        # If we thought we had a LONG position but no non-stable crypto >= $4 USD exists in wallet
+        # If we thought we had a Spot LONG position but no non-stable crypto >= $4 USD exists in wallet
         elif current_pos and current_pos.get("side") == "LONG":
             held_sym = current_pos.get("symbol", "").replace("USDT", "")
             is_still_held = any(c["asset"] == held_sym and c["usd_value"] >= 4.0 for c in crypto_holdings)
@@ -1421,8 +1459,8 @@ def diagnose_full_spot_wallet():
 
     prev_bal_usd = float(state.get("current_balance_usd", 0.0) or 0.0)
     prev_fut_free = float(state.get("_cached_futures_usdt_free", 0.0) or 0.0)
-    has_open_short = bool(state.get("position") and state["position"].get("side") == "SHORT")
-    if not futures_bal_ok and blocked_until <= now_sync and (has_open_short or prev_fut_free > 0.0):
+    has_open_fut = is_futures_position(state.get("position"))
+    if not futures_bal_ok and blocked_until <= now_sync and (has_open_fut or prev_fut_free > 0.0):
         print("⚠️ [DIAGNÓSTICO] Consulta de balance Futuros fallida temporalmente — preservando balance previo sin degradar equity.")
         futures_free_usd = prev_fut_free
         if prev_bal_usd > total_wallet_usd:
@@ -1544,23 +1582,24 @@ def _cleanup_futures_symbol_and_sweep(symbol: str):
         print(f"Error transferring back to spot: {te}")
 
 
-def _get_last_futures_close_price(symbol: str, fallback_price: float) -> float:
-    """Return latest closing BUY fill price from Futures userTrades, or fallback_price."""
+def _get_last_futures_close_price(symbol: str, fallback_price: float, close_side: str = "BUY") -> float:
+    """Return latest closing fill price (`BUY` for SHORT, `SELL` for LONG) from Futures userTrades, or fallback_price."""
     fut_sym = resolve_futures_symbol(symbol)
+    target_side = str(close_side or "BUY").upper()
     try:
         res = _futures_signed_request("GET", "/fapi/v1/userTrades", {"symbol": fut_sym, "limit": 5})
         if res.status_code == 200:
             trades = res.json()
             if isinstance(trades, list):
-                buys = [t for t in trades if str(t.get("side", "")).upper() == "BUY" and float(t.get("price", 0) or 0) > 0]
-                if buys:
-                    last_oid = buys[-1].get("orderId")
-                    fills = [t for t in buys if t.get("orderId") == last_oid]
+                closes = [t for t in trades if str(t.get("side", "")).upper() == target_side and float(t.get("price", 0) or 0) > 0]
+                if closes:
+                    last_oid = closes[-1].get("orderId")
+                    fills = [t for t in closes if t.get("orderId") == last_oid]
                     qty = sum(float(t.get("qty", 0)) for t in fills)
                     quote = sum(float(t.get("quoteQty", 0)) for t in fills)
                     if qty > 0 and quote > 0:
                         return round(quote / qty, 8)
-                    return float(buys[-1]["price"])
+                    return float(closes[-1]["price"])
     except Exception:
         pass
     return float(fallback_price)
@@ -1602,8 +1641,14 @@ def is_futures_symbol_tradable(symbol: str, collateral_usd: float = None, levera
         return True  # Non-blocking fallback; pre-flight in execute handles rejections
 
 
-def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1.8, tp_pct=3.2):
-    """Open an isolated Futures SHORT position with ATR-scaled exchange safety SL/TP."""
+def _execute_real_futures_market_open(symbol, usdt_amount, side="SHORT", leverage=2, sl_pct=-1.8, tp_pct=3.2):
+    """Open an isolated USD-M Futures LONG or SHORT position with ATR-scaled exchange safety SL/TP."""
+    is_long = str(side or "SHORT").upper() == "LONG"
+    dir_label = "LONG" if is_long else "SHORT"
+    open_side = "BUY" if is_long else "SELL"
+    close_side = "SELL" if is_long else "BUY"
+    hedge_pos_side = "LONG" if is_long else "SHORT"
+
     clean_collateral = int(float(usdt_amount) * 0.98 * 100) / 100.0
     lev = max(1, min(3, int(leverage or 2)))
 
@@ -1644,14 +1689,18 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
 
         sl_move = abs(float(sl_pct)) / 100.0
         tp_move = abs(float(tp_pct)) / 100.0
-        sl_raw = price * (1.0 + sl_move * 1.15)  # safety guard slightly outside soft Guardian floor
-        tp_raw = price * (1.0 - tp_move)
+        if is_long:
+            sl_raw = price * (1.0 - sl_move * 1.15)  # safety guard slightly below soft Guardian floor
+            tp_raw = price * (1.0 + tp_move)
+        else:
+            sl_raw = price * (1.0 + sl_move * 1.15)  # safety guard slightly above soft Guardian floor
+            tp_raw = price * (1.0 - tp_move)
         sl_str = _quantize_by_step(sl_raw, tick_str)
         tp_str = _quantize_by_step(tp_raw, tick_str)
     except Exception as e:
         return {"error": f"Pre-flight Futures validation failed for {symbol}: {e}"}
 
-    # Single-position lock: refuse opening a parallel SHORT if ANY Futures position is already open
+    # Single-position lock: refuse opening a parallel position if ANY Futures position is already open
     try:
         pos_chk_res = _futures_signed_request("GET", "/fapi/v2/positionRisk", {})
         if pos_chk_res is not None and pos_chk_res.status_code == 200:
@@ -1660,8 +1709,8 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
                 existing_open = next((p for p in pos_chk_list if abs(float(p.get("positionAmt", 0.0) or 0.0)) > 0.0), None)
                 if existing_open:
                     existing_sym = existing_open.get("symbol", "UNKNOWN")
-                    print(f"🛑 [LOCK 1-POSICIÓN] Ya existe posición abierta en Futuros ({existing_sym}). Rechazando SHORT paralelo en {fut_sym}.")
-                    return {"error": f"Active Futures position already open ({existing_sym}) — refusing parallel SHORT"}
+                    print(f"🛑 [LOCK 1-POSICIÓN] Ya existe posición abierta en Futuros ({existing_sym}). Rechazando {dir_label} paralelo en {fut_sym}.")
+                    return {"error": f"Active Futures position already open ({existing_sym}) — refusing parallel {dir_label}"}
     except Exception:
         pass
 
@@ -1714,12 +1763,12 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
             pass
 
     # 2. Order & safety parameters already pre-validated and quantized above before transfer_usdt
-    # 3. Execute MARKET SELL to open SHORT (supports One-way & auto-retries Hedge Mode on -4061)
+    # 3. Execute MARKET BUY (LONG) or SELL (SHORT) (supports One-way & auto-retries Hedge Mode on -4061)
     hedge_mode = False
     try:
         order_params = {
             "symbol": fut_sym,
-            "side": "SELL",
+            "side": open_side,
             "type": "MARKET",
             "quantity": qty_str,
             "newOrderRespType": "RESULT",
@@ -1728,7 +1777,7 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
         entry_data = entry_res.json()
         if isinstance(entry_data, dict) and entry_data.get("code") == -4061:
             hedge_mode = True
-            order_params["positionSide"] = "SHORT"
+            order_params["positionSide"] = hedge_pos_side
             entry_res = _futures_signed_request("POST", "/fapi/v1/order", order_params)
             entry_data = entry_res.json()
         if isinstance(entry_data, dict) and entry_data.get("code") in (-2015, -1002):
@@ -1747,35 +1796,35 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
             algo_params = {
                 "algoType": "CONDITIONAL",
                 "symbol": fut_sym,
-                "side": "BUY",
+                "side": close_side,
                 "type": order_type,
                 "triggerPrice": stop_str,
                 "closePosition": "true",
                 "workingType": "MARK_PRICE",
             }
             if hedge_mode:
-                algo_params["positionSide"] = "SHORT"
+                algo_params["positionSide"] = hedge_pos_side
             sl_tp_res = _futures_signed_request("POST", "/fapi/v1/algoOrder", algo_params)
             if sl_tp_res is not None and sl_tp_res.status_code == 404:
                 legacy_params = {
                     "symbol": fut_sym,
-                    "side": "BUY",
+                    "side": close_side,
                     "type": order_type,
                     "stopPrice": stop_str,
                     "closePosition": "true",
                     "workingType": "MARK_PRICE",
                 }
                 if hedge_mode:
-                    legacy_params["positionSide"] = "SHORT"
+                    legacy_params["positionSide"] = hedge_pos_side
                 sl_tp_res = _futures_signed_request("POST", "/fapi/v1/order", legacy_params)
             sl_tp_json = sl_tp_res.json() if sl_tp_res is not None else {}
             confirmed_id = sl_tp_json.get("algoId") or sl_tp_json.get("orderId") if isinstance(sl_tp_json, dict) else None
             if sl_tp_res is not None and sl_tp_res.status_code == 200 and confirmed_id:
-                print(f"  ✅ Futures {sl_tp_type} safety order confirmado (id={confirmed_id}, trigger={stop_str})")
+                print(f"  ✅ Futures {dir_label} {sl_tp_type} safety order confirmado (id={confirmed_id}, trigger={stop_str})")
             else:
-                print(f"  ⚠️ Futures {sl_tp_type} safety order RECHAZADO (HTTP {getattr(sl_tp_res, 'status_code', '?')}): {sl_tp_json}")
+                print(f"  ⚠️ Futures {dir_label} {sl_tp_type} safety order RECHAZADO (HTTP {getattr(sl_tp_res, 'status_code', '?')}): {sl_tp_json}")
         except Exception as e:
-            print(f"  ⚠️ Futures {sl_tp_type} order failed: {e}")
+            print(f"  ⚠️ Futures {dir_label} {sl_tp_type} order failed: {e}")
 
     # 5. Sweep unused surplus USDT (>= $0.50) back to Spot immediately so no idle margin remains
     try:
@@ -1795,12 +1844,23 @@ def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1
     entry_data["_fallback_price"] = price
     entry_data["_fallback_qty"] = float(qty_str)
     entry_data["_futures_symbol"] = fut_sym
-    entry_data["_position_side"] = "SHORT" if hedge_mode else "BOTH"
+    entry_data["_position_side"] = hedge_pos_side if hedge_mode else "BOTH"
+    entry_data["_side"] = dir_label
     return entry_data
 
 
-def execute_real_futures_market_close(symbol, quantity=None):
-    """Close an active SHORT position, handle already-closed exchange SL/TP (-2022), cancel orphan orders, and sweep USDT to Spot."""
+def execute_real_futures_market_short(symbol, usdt_amount, leverage=2, sl_pct=-1.8, tp_pct=3.2):
+    """Open an isolated Futures SHORT position with ATR-scaled exchange safety SL/TP."""
+    return _execute_real_futures_market_open(symbol, usdt_amount, side="SHORT", leverage=leverage, sl_pct=sl_pct, tp_pct=tp_pct)
+
+
+def execute_real_futures_market_long(symbol, usdt_amount, leverage=2, sl_pct=-1.8, tp_pct=3.2):
+    """Open an isolated Futures LONG position with ATR-scaled exchange safety SL/TP."""
+    return _execute_real_futures_market_open(symbol, usdt_amount, side="LONG", leverage=leverage, sl_pct=sl_pct, tp_pct=tp_pct)
+
+
+def execute_real_futures_market_close(symbol, quantity=None, side=None):
+    """Close an active Futures LONG or SHORT position, handle already-closed exchange SL/TP (-2022), cancel orphan orders, and sweep USDT to Spot."""
     fut_sym = resolve_futures_symbol(symbol)
     pos_side = None
     live_pos = None
@@ -1822,13 +1882,23 @@ def execute_real_futures_market_close(symbol, quantity=None):
         _cleanup_futures_symbol_and_sweep(fut_sym)
         return {"status": "ALREADY_CLOSED_EXCHANGE"}
 
+    inferred_side = str(side or "SHORT").upper()
     if live_pos:
-        live_qty = abs(float(live_pos.get("positionAmt", 0.0)))
+        raw_amt = float(live_pos.get("positionAmt", 0.0) or 0.0)
+        if raw_amt > 0.0:
+            inferred_side = "LONG"
+        elif raw_amt < 0.0:
+            inferred_side = "SHORT"
+        live_qty = abs(raw_amt)
         if live_qty > 0:
             quantity = live_qty
         pos_side = live_pos.get("positionSide")
     if not quantity or float(quantity) <= 0:
         return {"error": f"No open Futures position quantity found for {fut_sym}"}
+
+    is_closing_long = (inferred_side == "LONG")
+    close_order_side = "SELL" if is_closing_long else "BUY"
+    hedge_pos_side = "LONG" if is_closing_long else "SHORT"
 
     qty_precision = 3
     step_str = ""
@@ -1856,20 +1926,20 @@ def execute_real_futures_market_close(symbol, quantity=None):
     try:
         close_params = {
             "symbol": fut_sym,
-            "side": "BUY",
+            "side": close_order_side,
             "type": "MARKET",
             "quantity": qty_str,
             "newOrderRespType": "RESULT",
         }
-        if pos_side == "SHORT":
-            close_params["positionSide"] = "SHORT"
+        if pos_side in ("LONG", "SHORT"):
+            close_params["positionSide"] = pos_side
         else:
             close_params["reduceOnly"] = "true"
         res = _futures_signed_request("POST", "/fapi/v1/order", close_params)
         res_json = res.json()
         if isinstance(res_json, dict) and res_json.get("code") in (-4061, -1106):
             close_params.pop("reduceOnly", None)
-            close_params["positionSide"] = "SHORT"
+            close_params["positionSide"] = hedge_pos_side
             res = _futures_signed_request("POST", "/fapi/v1/order", close_params)
             res_json = res.json()
 
@@ -1910,7 +1980,7 @@ def calculate_dynamic_proportional_trailing(highest_pnl_pct: float, atr_pct: flo
 
 
 def quick_position_heartbeat():
-    """Sub-second guardian monitoring active real-money LONG (Spot) or SHORT (Futures) position."""
+    """Sub-second guardian monitoring active real-money LONG (Spot or Futures) or SHORT (Futures) position."""
     try:
         state = load_real_account_state()
         pos = state.get("position")
@@ -1920,12 +1990,13 @@ def quick_position_heartbeat():
         sym = pos.get("symbol")
         side = pos.get("side", "LONG")
         is_short = (side == "SHORT")
+        is_fut = is_futures_position(pos)
         qty = float(pos.get("quantity", 0))
         entry = float(pos.get("entry_price", 0))
         if qty <= 0 or entry <= 0:
             return None
 
-        current_price = get_symbol_price(sym, is_futures=is_short)
+        current_price = get_symbol_price(sym, is_futures=is_fut)
         if not current_price or current_price <= 0:
             return None
 
@@ -1940,7 +2011,7 @@ def quick_position_heartbeat():
             try:
                 now_hb = time.time()
                 ext_c = _FUTURES_1M_EXTREMUM_CACHE.get(sym)
-                if ext_c and ext_c.get("entry_ms") == entry_time_ms and (now_hb - ext_c.get("ts", 0.0)) < 10.0:
+                if ext_c and ext_c.get("entry_ms") == entry_time_ms and (now_hb - ext_c.get("ts", 0.0)) < 10.0 and "low" in ext_c:
                     kline_extremum = float(ext_c.get("low", entry))
                 else:
                     used_direct_fapi = now_hb >= _DIRECT_FAPI_BLOCKED_UNTIL
@@ -1970,7 +2041,36 @@ def quick_position_heartbeat():
             highest_pnl_pct = ((entry - highest_price) / entry) * 100.0
             current_pnl_pct = ((entry - current_price) / entry) * 100.0
         else:
-            kline_high = get_recent_kline_high(sym, limit=5, start_time_ms=entry_time_ms)
+            if is_fut:
+                kline_high = 0.0
+                try:
+                    now_hb = time.time()
+                    ext_c = _FUTURES_1M_EXTREMUM_CACHE.get(sym)
+                    if ext_c and ext_c.get("entry_ms") == entry_time_ms and (now_hb - ext_c.get("ts", 0.0)) < 10.0 and "high" in ext_c:
+                        kline_high = float(ext_c.get("high", 0.0))
+                    else:
+                        used_direct_fapi = now_hb >= _DIRECT_FAPI_BLOCKED_UNTIL
+                        fut_s = resolve_futures_symbol(sym)
+                        kl_1m = get_klines(sym, "1m", 5, is_futures=True)
+                        used_spot_fb = (not used_direct_fapi or time.time() < _DIRECT_FAPI_BLOCKED_UNTIL)
+                        if not kl_1m and fut_s != str(sym).upper().strip():
+                            kl_1m = get_klines(sym, "1m", 5, is_futures=False)
+                            used_spot_fb = True
+                        if kl_1m:
+                            b_ratio = 1.0
+                            scale_mult = 1.0
+                            if used_spot_fb:
+                                b_ratio = float(_FUTURES_BASIS_CACHE.get(fut_s, {}).get("basis_ratio", 1.0) or 1.0)
+                                if fut_s.startswith("1000") and not str(sym).upper().strip().startswith("1000"):
+                                    scale_mult = 1000.0
+                            hi_list = [float(k[2]) * scale_mult * b_ratio for k in kl_1m if int(k[0]) >= entry_time_ms - 60000]
+                            if hi_list:
+                                kline_high = max(hi_list)
+                                _FUTURES_1M_EXTREMUM_CACHE[sym] = {"ts": now_hb, "high": kline_high, "entry_ms": entry_time_ms}
+                except Exception:
+                    pass
+            else:
+                kline_high = get_recent_kline_high(sym, limit=5, start_time_ms=entry_time_ms)
             prev_best = float(pos.get("highest_price", entry) or entry)
             max_live_long = max(entry, current_price, kline_high if kline_high > 0 else current_price)
             best_sym = pos.get("_best_symbol")
@@ -2032,8 +2132,8 @@ def quick_position_heartbeat():
 
         if should_exit:
             print(f"\n🚨 [MICRO-HEARTBEAT] Salida {side} ejecutada para {sym} @ ${current_price:.5f} ({exit_reason})")
-            if is_short:
-                close_res = execute_real_futures_market_close(sym, qty)
+            if is_fut:
+                close_res = execute_real_futures_market_close(sym, qty, side=side)
             else:
                 close_res = execute_real_spot_market_sell(sym)
                 if isinstance(close_res, dict) and close_res.get("code"):
@@ -2045,15 +2145,16 @@ def quick_position_heartbeat():
                 print(f"🚨 [HEARTBEAT] CIERRE FALLIDO - Posición {sym} mantenida.")
                 return None
 
-            if is_short and close_res.get("status") == "ALREADY_CLOSED_EXCHANGE":
-                current_price = _get_last_futures_close_price(sym, current_price)
-                current_pnl_pct = ((entry - current_price) / entry) * 100.0
-            elif is_short and float(close_res.get("avgPrice") or 0.0) > 0:
+            close_side_lbl = "BUY" if is_short else "SELL"
+            if is_fut and close_res.get("status") == "ALREADY_CLOSED_EXCHANGE":
+                current_price = _get_last_futures_close_price(sym, current_price, close_side=close_side_lbl)
+                current_pnl_pct = ((entry - current_price) / entry) * 100.0 if is_short else ((current_price - entry) / entry) * 100.0
+            elif is_fut and float(close_res.get("avgPrice") or 0.0) > 0:
                 current_price = float(close_res["avgPrice"])
-                current_pnl_pct = ((entry - current_price) / entry) * 100.0
+                current_pnl_pct = ((entry - current_price) / entry) * 100.0 if is_short else ((current_price - entry) / entry) * 100.0
 
             has_bnb = float(state.get("_cached_bnb_usd", 0.0)) >= 0.05
-            net_pnl_pct, fee_pct = quant_edge_engine.compute_net_pnl_after_fees(current_pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_short)
+            net_pnl_pct, fee_pct = quant_edge_engine.compute_net_pnl_after_fees(current_pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_fut)
             notional_usd = entry * qty
             raw_pnl_usd = ((entry - current_price) * qty) if is_short else ((current_price - entry) * qty)
             pnl_usd = round(raw_pnl_usd - notional_usd * (fee_pct / 100.0), 4)
@@ -2120,6 +2221,8 @@ def quick_position_heartbeat():
         return {
             "symbol": sym,
             "side": side,
+            "is_futures": is_fut,
+            "leverage": int(pos.get("leverage", 3 if is_short else (2 if is_fut else 1)) or 1),
             "price": current_price,
             "pnl_pct": current_pnl_pct,
             "highest_pnl": highest_pnl_pct,
@@ -2198,7 +2301,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
 
     active_pos_state = state.get("position") if isinstance(state.get("position"), dict) and state.get("position", {}).get("symbol") else None
     crypto_balances = []
-    if active_pos_state and active_pos_state.get("side", "LONG") == "LONG":
+    if active_pos_state and active_pos_state.get("side", "LONG") == "LONG" and not is_futures_position(active_pos_state):
         qty = active_pos_state.get("quantity", active_pos_state.get("cost_usd", 10.0) / max(active_pos_state.get("entry_price", 1.0), 0.0001))
         crypto_balances = [{"asset": active_pos_state["symbol"].replace("USDT", ""), "free": qty}]
 
@@ -2213,17 +2316,18 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
     now_str = datetime.now().strftime("%y-%m-%d<br>%H:%M")
 
     # ========================================
-    # CASE 1: We have an active LONG (Spot) or SHORT (Futures) position
+    # CASE 1: We have an active LONG (Spot or Futures) or SHORT (Futures) position
     # ========================================
     if active_pos_state:
         active_symbol = active_pos_state["symbol"]
         active_side = active_pos_state.get("side", "LONG")
         is_short_pos = (active_side == "SHORT")
+        is_fut_pos = is_futures_position(active_pos_state)
         active_asset = active_symbol.replace("USDT", "")
         active_qty = float(active_pos_state.get("quantity", 0.0) or (crypto_balances[0]["free"] if crypto_balances else 0.0))
 
         import multi_timeframe_analyzer
-        if not is_short_pos and (multi_timeframe_analyzer.is_stablecoin(active_symbol) or active_symbol == "UUSDT"):
+        if not is_fut_pos and (multi_timeframe_analyzer.is_stablecoin(active_symbol) or active_symbol == "UUSDT"):
             print(f"🚨 DETECTADA POSICIÓN EN STABLECOIN ({active_symbol}). Venta de Emergencia...")
             execute_real_spot_market_sell(active_symbol, active_qty)
             state["position"] = None
@@ -2231,7 +2335,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             save_real_account_state(state)
             return state
 
-        active_current_price = get_symbol_price(active_symbol, is_futures=is_short_pos)
+        active_current_price = get_symbol_price(active_symbol, is_futures=is_fut_pos)
         if not active_current_price or active_current_price <= 0:
             active_current_price = float(current_price or 0.0)
         if active_current_price <= 0:
@@ -2259,7 +2363,26 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             highest_price = min(prev_hp if prev_hp > 0 else entry, active_current_price, kline_extremum)
             highest_pnl_pct = ((entry - highest_price) / entry * 100.0)
         else:
-            kline_high = get_recent_kline_high(active_symbol, limit=5, start_time_ms=_entry_time_ms)
+            if is_fut_pos:
+                kline_high = 0.0
+                try:
+                    _used_fapi_c1 = time.time() >= _DIRECT_FAPI_BLOCKED_UNTIL
+                    _fut_s_c1 = resolve_futures_symbol(active_symbol)
+                    _kl_l = get_klines(active_symbol, "1m", 15, is_futures=True)
+                    _spot_fb_c1 = (not _used_fapi_c1 or time.time() < _DIRECT_FAPI_BLOCKED_UNTIL)
+                    if not _kl_l and _fut_s_c1 != str(active_symbol).upper().strip():
+                        _kl_l = get_klines(active_symbol, "1m", 15, is_futures=False)
+                        _spot_fb_c1 = True
+                    if _kl_l:
+                        _br_c1 = float(_FUTURES_BASIS_CACHE.get(_fut_s_c1, {}).get("basis_ratio", 1.0) or 1.0) if _spot_fb_c1 else 1.0
+                        _sc_c1 = 1000.0 if (_spot_fb_c1 and _fut_s_c1.startswith("1000") and not str(active_symbol).upper().strip().startswith("1000")) else 1.0
+                        _hi_l = [float(k[2]) * _sc_c1 * _br_c1 for k in _kl_l if int(k[0]) >= _entry_time_ms - 60000]
+                        if _hi_l:
+                            kline_high = max(_hi_l)
+                except Exception:
+                    pass
+            else:
+                kline_high = get_recent_kline_high(active_symbol, limit=5, start_time_ms=_entry_time_ms)
             highest_price = max(active_pos_state.get("highest_price", entry), active_current_price, kline_high if kline_high > 0 else active_current_price)
             highest_pnl_pct = ((highest_price - entry) / entry * 100.0)
 
@@ -2306,7 +2429,11 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
         })
         state["position"] = active_pos_state
         price_fmt = lambda p: f"${p:.8f}" if p < 0.01 else f"${p:.4f}"
-        state["status"] = f"🔵 En Vivo {active_side} ({active_symbol} @ {price_fmt(active_current_price)})"
+        if is_fut_pos and not is_short_pos:
+            _lev_c1 = int(active_pos_state.get("leverage", 2) or 2)
+            state["status"] = f"🟢 En Vivo FUTURES LONG {_lev_c1}x ({active_symbol} @ {price_fmt(active_current_price)})"
+        else:
+            state["status"] = f"🔵 En Vivo {active_side} ({active_symbol} @ {price_fmt(active_current_price)})"
 
         print("\n" + "="*65)
         print(f"📊 [SEGUIMIENTO DE POSICIÓN ACTIVA REAL - {active_side}]")
@@ -2320,16 +2447,17 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
         if entry > 0 and should_exit:
             print(f"🎯 ALERTA REAL: Salida {active_side} por {reason_str} en {active_symbol}...")
             try:
-                res_json = execute_real_futures_market_close(active_symbol, active_qty) if is_short_pos else execute_real_spot_market_sell(active_symbol)
+                res_json = execute_real_futures_market_close(active_symbol, active_qty, side=active_side) if is_fut_pos else execute_real_spot_market_sell(active_symbol)
                 if isinstance(res_json, dict) and ("orderId" in res_json or res_json.get("status") in ("FILLED", "ALREADY_CLOSED_EXCHANGE")):
-                    if is_short_pos and res_json.get("status") == "ALREADY_CLOSED_EXCHANGE":
-                        active_current_price = _get_last_futures_close_price(active_symbol, active_current_price)
-                        pnl_pct = ((entry - active_current_price) / entry * 100.0)
-                    elif is_short_pos and float(res_json.get("avgPrice") or 0.0) > 0:
+                    _close_side_lbl = "BUY" if is_short_pos else "SELL"
+                    if is_fut_pos and res_json.get("status") == "ALREADY_CLOSED_EXCHANGE":
+                        active_current_price = _get_last_futures_close_price(active_symbol, active_current_price, close_side=_close_side_lbl)
+                        pnl_pct = ((entry - active_current_price) / entry * 100.0) if is_short_pos else ((active_current_price - entry) / entry * 100.0)
+                    elif is_fut_pos and float(res_json.get("avgPrice") or 0.0) > 0:
                         active_current_price = float(res_json["avgPrice"])
-                        pnl_pct = ((entry - active_current_price) / entry * 100.0)
+                        pnl_pct = ((entry - active_current_price) / entry * 100.0) if is_short_pos else ((active_current_price - entry) / entry * 100.0)
                     has_bnb = float(state.get("_cached_bnb_usd", 0.0)) >= 0.05
-                    net_pnl_pct, fee_pct = _qee.compute_net_pnl_after_fees(pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_short_pos)
+                    net_pnl_pct, fee_pct = _qee.compute_net_pnl_after_fees(pnl_pct, has_bnb_fee_shield=has_bnb, is_futures=is_fut_pos)
                     raw_pnl_usd = ((entry - active_current_price) * active_qty) if is_short_pos else ((active_current_price - entry) * active_qty)
                     pnl_usd = round(raw_pnl_usd - (entry * active_qty) * (fee_pct / 100.0), 4)
 
@@ -2417,8 +2545,14 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
     else:
         import quant_edge_engine as _qee_entry
         spot_long_enabled = bool(getattr(_qee_entry, "SPOT_LONG_ENABLED", False))
+        futures_long_enabled = bool(getattr(_qee_entry, "FUTURES_LONG_ENABLED", False))
         state["position"] = None
-        state["status"] = "🟦 Buscando Entrada A+ (Modo Francotirador)" if spot_long_enabled else "🛡️ Solo Futuros 3x (USDT Protegido en Spot)"
+        if spot_long_enabled:
+            state["status"] = "🟦 Buscando Entrada A+ (Modo Francotirador)"
+        elif futures_long_enabled:
+            state["status"] = "🛡️ Dual Futuros (SHORT 3x / LONG 2x RS_BREAK | USDT en Spot)"
+        else:
+            state["status"] = "🛡️ Solo Futuros 3x (USDT Protegido en Spot)"
         check_and_apply_utc_daily_reset(state)
         
         # 🚫 Stablecoin & Non-Speculative Commodity Peg filter (USDT, USDC, PAXG, XAUT, etc.)
@@ -2489,7 +2623,15 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                         })
         
         if not spot_long_enabled and candidate_queue:
-            candidate_queue = [c for c in candidate_queue if c.get("side") == "SHORT"]
+            def _cand_allowed_without_spot(c):
+                if c.get("side") == "SHORT":
+                    return True
+                if futures_long_enabled and c.get("side") == "LONG":
+                    c_qe = c.get("quant_edge")
+                    if isinstance(c_qe, dict) and (c_qe.get("venue") == "FUTURES" or c_qe.get("setup") == "RS_BREAK"):
+                        return True
+                return False
+            candidate_queue = [c for c in candidate_queue if _cand_allowed_without_spot(c)]
 
         if not candidate_queue:
             return
@@ -2657,7 +2799,12 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
             if sym_clean in stablecoins_blacklist or cand_sym in stablecoins_blacklist:
                 continue
 
-            if not spot_long_enabled and cand_side != "SHORT":
+            is_fut_long_cand = bool(
+                cand_side == "LONG"
+                and isinstance(qe_sig, dict)
+                and (qe_sig.get("venue") == "FUTURES" or (not spot_long_enabled and futures_long_enabled and qe_sig.get("setup") == "RS_BREAK"))
+            )
+            if not spot_long_enabled and cand_side != "SHORT" and not is_fut_long_cand:
                 print(f"  🛡️ [MODO SOLO FUTUROS] {cand_sym} ({cand_side}) omitido: Spot LONG desactivado (USDT protegido).")
                 continue
 
@@ -2677,18 +2824,23 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 pass
 
             if not cand_price or cand_price <= 0:
-                cand_price = get_symbol_price(cand_sym, is_futures=(cand_side == "SHORT"))
+                cand_price = get_symbol_price(cand_sym, is_futures=(cand_side == "SHORT" or is_fut_long_cand))
                 if not cand_price or cand_price <= 0:
                     continue
 
             # ⚡ RUTA DIRECTA VALIDADA QUANT EDGE (RS_BREAK / DECOUPLED_LEADER / EARLY_RECOVERY / BULL_PULLBACK / BEAR_SHORT)
             if qe_sig is not None:
-                ob_info = orderbook_analyzer.fetch_orderbook_depth(cand_sym, limit=20, is_futures=(cand_side == "SHORT"))
+                is_fut_long_entry = bool(
+                    cand_side == "LONG"
+                    and (qe_sig.get("venue") == "FUTURES" or (not spot_long_enabled and futures_long_enabled))
+                )
+                is_fut_entry = (cand_side == "SHORT" or is_fut_long_entry)
+                ob_info = orderbook_analyzer.fetch_orderbook_depth(cand_sym, limit=20, is_futures=is_fut_entry)
                 spread_now = ob_info.get("spread_pct", 0.0)
                 bid_vol = ob_info.get("bid_vol_usdt", 0.0)
                 ask_vol = ob_info.get("ask_vol_usdt", 0.0)
-                side_vol = bid_vol if cand_side == "LONG" else min(bid_vol, ask_vol)
-                max_spread = 0.15 if cand_side == "LONG" else 0.35
+                side_vol = min(bid_vol, ask_vol) if is_fut_entry else bid_vol
+                max_spread = 0.35 if cand_side == "SHORT" else (0.25 if is_fut_long_entry else 0.15)
                 if not ob_info.get("is_orderbook_ok", False) or spread_now > max_spread:
                     print(f"  ⛔ [{cand_sym}] Ordenbook inválido/spread excesivo ({spread_now:.3f}% > {max_spread:.2f}%).")
                     continue
@@ -2710,7 +2862,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     except Exception:
                         pass
 
-                # Proteger Spot LONG ante caída instantánea 1M de BTC
+                # Proteger LONG (Spot y Futuros) ante caída instantánea 1M de BTC
                 if cand_side == "LONG":
                     try:
                         _b1m = get_klines("BTCUSDT", "1m", 2)
@@ -2735,7 +2887,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     live_usdt = float(live_diag.get("_cached_usdt_free", 0.0) or 0.0)
                     fut_usdt = float(live_diag.get("_cached_futures_usdt_free", 0.0) or 0.0)
                     # Si vamos a Spot LONG y quedó USDT libre en Futuros, barrerlo automáticamente a Spot
-                    if cand_side == "LONG" and fut_usdt >= 0.50 and live_usdt < 5.50:
+                    if cand_side == "LONG" and not is_fut_long_entry and fut_usdt >= 0.50 and live_usdt < 5.50:
                         sweep_usd = math.floor(fut_usdt * 100.0) / 100.0
                         sw_res = transfer_usdt(sweep_usd, to_futures=False)
                         if isinstance(sw_res, dict) and "tranId" in sw_res:
@@ -2751,13 +2903,18 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                                         state[_wk] = live_diag[_wk]
                             live_usdt = float(live_diag.get("_cached_usdt_free", 0.0) or 0.0)
                             fut_usdt = float(live_diag.get("_cached_futures_usdt_free", 0.0) or 0.0)
-                    total_usable = live_usdt + (fut_usdt if cand_side == "SHORT" else 0.0)
+                    total_usable = live_usdt + (fut_usdt if is_fut_entry else 0.0)
                     usdt_free = max(0.0, math.floor(max(0.0, total_usable - 0.05) * 100.0) / 100.0)
                 except Exception:
                     pass
 
                 if cand_side == "SHORT":
-                    _fut_lev = 3
+                    _fut_lev = int(qe_sig.get("leverage", 3) or 3)
+                    if (usdt_free * 0.98 * float(_fut_lev)) < 5.20:
+                        print(f"  ⚠️ [PRE-FLIGHT FUTURES] Colateral ${usdt_free:.2f} USDT insuficiente para mínimo $5.20 a {_fut_lev}x. Operación omitida.")
+                        continue
+                elif is_fut_long_entry:
+                    _fut_lev = int(qe_sig.get("leverage", 2) or 2)
                     if (usdt_free * 0.98 * float(_fut_lev)) < 5.20:
                         print(f"  ⚠️ [PRE-FLIGHT FUTURES] Colateral ${usdt_free:.2f} USDT insuficiente para mínimo $5.20 a {_fut_lev}x. Operación omitida.")
                         continue
@@ -2771,7 +2928,7 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                 max_hold_h_q = float(qe_sig.get("max_hold_hours", 24.0))
                 setup_q = qe_sig.get("setup", "RS_BREAK")
 
-                print(f"\n💎 [SEÑAL CUÁNTICA VALIDADA: {setup_q} | {cand_side}] {cand_sym} @ ${cand_price:.4f} | RS8={qe_sig.get('rs_8h_pct',0):+.1f}% Vol={qe_sig.get('vol_surge',1):.2f}x Taker={qe_sig.get('taker_buy_pct',50):.1f}% SL={sl_pct_q:.2f}% TP=+{tp_pct_q:.2f}%")
+                print(f"\n💎 [SEÑAL CUÁNTICA VALIDADA: {setup_q} | {cand_side}{' FUTURES' if is_fut_entry else ' SPOT'}] {cand_sym} @ ${cand_price:.4f} | RS8={qe_sig.get('rs_8h_pct',0):+.1f}% Vol={qe_sig.get('vol_surge',1):.2f}x Taker={qe_sig.get('taker_buy_pct',50):.1f}% SL={sl_pct_q:.2f}% TP=+{tp_pct_q:.2f}%")
 
                 if cand_side == "SHORT":
                     if not is_futures_trading_enabled():
@@ -2786,9 +2943,12 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                         actual_ep = float(live_fpos.get("entryPrice", 0.0)) if live_fpos else 0.0
                         actual_qty = abs(float(live_fpos.get("positionAmt", 0.0))) if live_fpos else 0.0
                         if actual_ep <= 0:
-                            actual_ep = float(sh_res.get("avgPrice") or sh_res.get("_fallback_price") or cand_price)
+                            actual_ep = next((float(v) for v in (sh_res.get("avgPrice"), sh_res.get("_fallback_price"), cand_price) if float(v or 0.0) > 0), 0.0)
                         if actual_qty <= 0:
-                            actual_qty = float(sh_res.get("executedQty") or sh_res.get("_fallback_qty") or round((usdt_free * float(_fut_lev)) / actual_ep, 4))
+                            actual_qty = next(
+                                (float(v) for v in (sh_res.get("executedQty"), sh_res.get("_fallback_qty")) if float(v or 0.0) > 0),
+                                round((usdt_free * float(_fut_lev)) / actual_ep, 4) if actual_ep > 0 else 0.0,
+                            )
                         state["position"] = {
                             "symbol": cand_sym,
                             "_best_symbol": cand_sym,
@@ -2796,6 +2956,8 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                             "cost_usd": round(actual_qty * actual_ep, 2),
                             "collateral_usd": round(usdt_free, 2),
                             "leverage": int(sh_res.get("_leverage", _fut_lev)),
+                            "venue": "FUTURES",
+                            "is_futures": True,
                             "side": "SHORT",
                             "setup": setup_q,
                             "quantity": actual_qty,
@@ -2825,6 +2987,69 @@ def evaluate_and_trade_real_money(best_symbol, best_score, current_price, is_bea
                     else:
                         print(f"  ⚠️ Futures SHORT rechazado en {cand_sym}: {sh_res}")
                         if isinstance(sh_res, dict) and sh_res.get("code") in (-2015, -1002):
+                            break
+                        continue
+                elif is_fut_long_entry:
+                    if not is_futures_trading_enabled():
+                        print(f"  🛡️ [FUTURES DESHABILITADO] {cand_sym} FUTURES LONG omitido: cuenta sin permisos USD-M Futures. Capital USDT preservado en Spot.")
+                        continue
+                    print(f"🚀 [ORDEN FUTUROS LONG {_fut_lev}x ISOLATED] Abriendo LONG en {cand_sym} con colateral ${usdt_free:.2f} USDT...")
+                    lg_res = execute_real_futures_market_long(cand_sym, usdt_free, leverage=_fut_lev, sl_pct=sl_pct_q, tp_pct=tp_pct_q)
+                    if isinstance(lg_res, dict) and ("orderId" in lg_res or lg_res.get("status") == "FILLED"):
+                        time.sleep(0.5)
+                        _fut_match = resolve_futures_symbol(cand_sym)
+                        live_fpos = next(
+                            (p for p in get_real_futures_positions() if p.get("symbol") in (cand_sym, _fut_match) and float(p.get("positionAmt", 0.0)) > 0),
+                            None,
+                        )
+                        actual_ep = float(live_fpos.get("entryPrice", 0.0)) if live_fpos else 0.0
+                        actual_qty = abs(float(live_fpos.get("positionAmt", 0.0))) if live_fpos else 0.0
+                        if actual_ep <= 0:
+                            actual_ep = next((float(v) for v in (lg_res.get("avgPrice"), lg_res.get("_fallback_price"), cand_price) if float(v or 0.0) > 0), 0.0)
+                        if actual_qty <= 0:
+                            actual_qty = next(
+                                (float(v) for v in (lg_res.get("executedQty"), lg_res.get("_fallback_qty")) if float(v or 0.0) > 0),
+                                round((usdt_free * float(_fut_lev)) / actual_ep, 4) if actual_ep > 0 else 0.0,
+                            )
+                        eff_lev = int(lg_res.get("_leverage", _fut_lev))
+                        state["position"] = {
+                            "symbol": cand_sym,
+                            "_best_symbol": cand_sym,
+                            "entry_price": actual_ep,
+                            "cost_usd": round(actual_qty * actual_ep, 2),
+                            "collateral_usd": round(usdt_free, 2),
+                            "leverage": eff_lev,
+                            "venue": "FUTURES",
+                            "is_futures": True,
+                            "side": "LONG",
+                            "setup": setup_q,
+                            "quantity": actual_qty,
+                            "highest_price": actual_ep,
+                            "phase": 1,
+                            "initial_sl_pct": sl_pct_q,
+                            "target_tp_pct": tp_pct_q,
+                            "max_hold_hours": max_hold_h_q,
+                            "atr_pct_1h": atr_1h,
+                            "atr_pct_15m": atr_1h,
+                            "score": int(qe_sig.get("score", cand_score)),
+                            "vol_surge": float(qe_sig.get("vol_surge", 1.25)),
+                            "obv_trend": "ACCUMULATING",
+                            "macro_regime": qe_sig.get("macro_regime", "BULL"),
+                            "entry_time_ms": int(time.time() * 1000),
+                            "btc_entry_price": get_symbol_price("BTCUSDT", is_futures=False) or 0.0,
+                        }
+                        state["status"] = f"🟢 En Vivo FUTURES LONG {eff_lev}x ({cand_sym} @ ${actual_ep:.4f})"
+                        state["_cached_usdt_free"] = 0.0
+                        state["_cached_futures_usdt_free"] = 0.0
+                        state["last_trade_time"] = now_str
+                        save_real_account_state(state)
+                        _trade_executed_this_cycle = True
+                        executed_trade = True
+                        print(f"✅ FUTURES LONG {eff_lev}x abierto: {cand_sym} ({actual_qty} @ ${actual_ep:.4f})")
+                        break
+                    else:
+                        print(f"  ⚠️ Futures LONG rechazado en {cand_sym}: {lg_res}")
+                        if isinstance(lg_res, dict) and lg_res.get("code") in (-2015, -1002):
                             break
                         continue
                 else:

@@ -383,10 +383,10 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         score = int(cand.get("score", 0) or 0)
         qe_info = cand.get("quant_edge") if isinstance(cand.get("quant_edge"), dict) else {}
         action = cand.get("suggested_action") or ("SELL_SHORT" if qe_info.get("side") == "SHORT" else "BUY_LONG")
-        is_short_cand = (action == "SELL_SHORT")
+        is_fut_cand = (action == "SELL_SHORT" or qe_info.get("venue") == "FUTURES")
         specific_n = news_data.get("specific_news", {}).get(sym, []) if isinstance(news_data, dict) else []
         sec = sector_analyzer.get_symbol_sector(sym)
-        ob = orderbook_analyzer.fetch_orderbook_depth(sym, is_futures=is_short_cand)
+        ob = orderbook_analyzer.fetch_orderbook_depth(sym, is_futures=is_fut_cand)
         cvd_str = ob.get("cvd_status", "⚪ CVD Neutral")
         bid_vol_depth = ob.get("bid_vol_usdt", 0.0)
         ask_vol_depth = ob.get("ask_vol_usdt", 0.0)
@@ -413,7 +413,7 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
         else:
             candidates_prompt_text += f"- Score Técnico={score}/100\n"
         candidates_prompt_text += (
-            f"- LIBRO EN VIVO ({'FUTUROS' if is_short_cand else 'SPOT'}): Spread={spread_now:.3f}% | "
+            f"- LIBRO EN VIVO ({'FUTUROS' if is_fut_cand else 'SPOT'}): Spread={spread_now:.3f}% | "
             f"Bids=${bid_vol_depth:,.0f} ({ob.get('bid_dominance_pct', 50.0)}%) | Asks=${ask_vol_depth:,.0f} | {cvd_str}\n"
             f"- ADN: {sql_dna_str}\n"
             f"- Noticias Token: {json.dumps(specific_n[:2], ensure_ascii=False)}\n"
@@ -432,9 +432,9 @@ def review_top_candidates(candidates_data_list, news_data, fear_greed, macro_con
     TU MISIÓN EXACTA:
     1. SI HAY VARIOS FINALISTAS: elige el líder más limpio (mejor liquidez, menor spread, mejor flujo CVD alineado con su dirección).
     2. VETA (`"approved": false, "action": "HOLD", "confidence": 85-98`) ÚNICAMENTE SI EXISTE CISNE NEGRO REAL:
-       - En LONG Spot: hack, exploit, suspensión o delisting confirmado en las noticias del token.
+       - En LONG (Spot o Futuros): hack, exploit, suspensión o delisting confirmado en las noticias del token.
        - En SHORT Futuros: ÚNICAMENTE delisting, suspensión o halt de trading confirmado (noticias bajistas como hacks/demandas respaldan un SHORT).
-       - Libro peligroso: Spread > 0.15% (en LONG Spot) o > 0.35% (en SHORT Futuros), o Bids < $8,000 USD (en LONG) / min(Bids, Asks) < $8,000 USD (en SHORT).
+       - Libro peligroso: Spread > 0.25% (en LONG Futuros), > 0.15% (en LONG Spot) o > 0.35% (en SHORT Futuros), o Bids < $8,000 USD (en LONG Spot) / min(Bids, Asks) < $8,000 USD (en Futuros LONG/SHORT).
     3. PROHIBIDO VETAR un setup QuantEdge por micro-ruido 1M/15M o RSI puntual; si no hay cisne negro, APRUEBA con la dirección exacta del candidato.
 
     CONTEXTO MACRO:

@@ -20,8 +20,9 @@ FUTURES_FEE_PCT = 0.12
 # Universe liquidity cap / high-slippage tokens kept out by structural liquidity & spread rules
 DEFAULT_SLIPPAGE_PCT = 0.05
 
-# Execution direction toggle: Option 2 (Solo Futuros) disables Spot LONG entries; idle capital remains safely in Spot USDT
+# Execution direction toggles: Spot LONG disabled so idle USDT stays safely in Spot; Futures LONG enables 2x RS_BREAK on :00 bars
 SPOT_LONG_ENABLED = False
+FUTURES_LONG_ENABLED = True
 
 
 def parse_binance_klines(raw_klines: List[Any], only_closed: bool = True, interval_ms: int = 3600000, now_ms: Optional[int] = None) -> List[List[float]]:
@@ -324,6 +325,7 @@ def evaluate_asset_signal(
     allow_long: Optional[bool] = None,
     cooldown_map: Optional[Dict[str, float]] = None,
     now_sec: Optional[float] = None,
+    allow_futures_long: Optional[bool] = None,
 ) -> Optional[Dict[str, Any]]:
     """Evaluate a symbol for RS_BREAK (LONG), DECOUPLED_LEADER (LONG), or BEAR_SHORT (SHORT)."""
     if symbol == "BTCUSDT" or not sym_1h or not sym_4h or not btc_1h or not btc_4h:
@@ -361,6 +363,11 @@ def evaluate_asset_signal(
     # Blindaje Spot LONG: desactivado por completo cuando SPOT_LONG_ENABLED=False (Solo Futuros Mode)
     _allow_long = SPOT_LONG_ENABLED if allow_long is None else bool(allow_long)
     long_spot_ok = _allow_long and (sym_1h["c"][si] >= 0.0001 and atr <= 2.00 and _not_cooled("LONG"))
+    _allow_fut_long = (
+        (FUTURES_LONG_ENABLED if allow_futures_long is None else bool(allow_futures_long))
+        and bool(allow_short)
+        and (sym_1h["c"][si] >= 0.0001 and atr <= 2.00 and _not_cooled("LONG"))
+    )
 
     def _eval_rs_breakout(setup_name: str, vs_min: float, tbuy_min: float, rs8_min: float, rs24_min: float) -> Optional[Dict[str, Any]]:
         """Shared 8H Relative Strength leader breakout evaluator for RS_BREAK and EARLY_RECOVERY."""
@@ -405,11 +412,20 @@ def evaluate_asset_signal(
             "macro_regime": macro["regime"],
         }
 
-    # 1. BULL: Relative Strength Leader 8H Breakout (Spot LONG)
-    if macro["is_bull"] and long_spot_ok:
-        res_bull = _eval_rs_breakout("RS_BREAK", vs_min=1.40, tbuy_min=54.0, rs8_min=0.014, rs24_min=0.015)
-        if res_bull:
-            return res_bull
+    # 1. BULL: Relative Strength Leader 8H Breakout (Spot LONG or Futures 2x LONG)
+    if macro["is_bull"]:
+        if long_spot_ok:
+            res_bull = _eval_rs_breakout("RS_BREAK", vs_min=1.40, tbuy_min=54.0, rs8_min=0.014, rs24_min=0.015)
+            if res_bull:
+                res_bull["venue"] = "SPOT"
+                res_bull["leverage"] = 1
+                return res_bull
+        elif _allow_fut_long:
+            res_bull = _eval_rs_breakout("RS_BREAK", vs_min=1.40, tbuy_min=54.0, rs8_min=0.014, rs24_min=0.020)
+            if res_bull:
+                res_bull["venue"] = "FUTURES"
+                res_bull["leverage"] = 2
+                return res_bull
 
     # 2. TRANSITION ONLY: Decoupled 4H Super-Leader (prohibido operar LONG durante BEAR_CRASH; ATR<=1.80%)
     if (not macro["is_bull"]) and (not macro["is_bear"]) and atr <= 1.80 and long_spot_ok:
@@ -527,6 +543,8 @@ def evaluate_asset_signal(
                     "symbol": symbol,
                     "side": "SHORT",
                     "setup": "BEAR_SHORT",
+                    "venue": "FUTURES",
+                    "leverage": 3,
                     "score": score,
                     "quant_rank": round(rank, 4),
                     "price": round(sym_1h["c"][si], 8),
