@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 332,
-    "wins": 207,
+    "total_trades": 333,
+    "wins": 208,
     "losses": 125,
-    "win_rate_pct": 62.35,
-    "total_pnl_usd": 1.5598
+    "win_rate_pct": 62.46,
+    "total_pnl_usd": 1.5757
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -30,7 +30,6 @@
       "BLOCK SHORT when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:NEUTRAL (Lost on FLOKIUSDT)"
     ],
     "boosted_patterns": [
-      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:30-40(Weak) + Score:70+(Bullish) + Trend:NEUTRAL (Won on FETUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on ADAUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on INJUSDT)",
       "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:TRANSITION (Won on PUMPUSDT)",
@@ -49,7 +48,8 @@
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on ICPUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on DOTUSDT)",
       "BOOST SHORT when OBV:DISTRIBUTING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BEAR_CRASH (Won on AAVEUSDT)",
-      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BULL (Won on OPUSDT)"
+      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BULL (Won on OPUSDT)",
+      "BOOST LONG when OBV:ACCUMULATING + FII:Institutional(>=60) + ATR:HighBeta(>=0.45%) + RSI:40-60(Neutral) + Score:70+(Bullish) + Trend:BULL (Won on NEARUSDT)"
     ]
   },
   "history": [
@@ -7703,6 +7703,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 1.1765,
         "vol_surge": 2.39,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "BULL"
+      }
+    },
+    {
+      "timestamp": "2026-12-30 12:17:09",
+      "timestamp_ms": 1798633029225,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "NEARUSDT",
+      "side": "LONG",
+      "entry_price": 2.439,
+      "exit_price": 2.44419111,
+      "pnl_usd": 0.0159,
+      "result": "WIN",
+      "notes": "Real LONG exited via Trailing Floor +0.25% (Cima +1.19%, Actual +0.21%) (Bruto: +0.21%, Fee: -0.12%, Neto: +0.09%)",
+      "context": {
+        "score": 99,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.9935,
+        "vol_surge": 2.44,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "ACCUMULATING",
@@ -15665,6 +15689,30 @@
         "rsi_15m": 50.0,
         "atr_pct_15m": 1.1765,
         "vol_surge": 2.39,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "BULL"
+      }
+    },
+    {
+      "timestamp": "2026-12-30 12:17:09",
+      "timestamp_ms": 1798633029225,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "NEARUSDT",
+      "side": "LONG",
+      "entry_price": 2.439,
+      "exit_price": 2.44419111,
+      "pnl_usd": 0.0159,
+      "result": "WIN",
+      "notes": "Real LONG exited via Trailing Floor +0.25% (Cima +1.19%, Actual +0.21%) (Bruto: +0.21%, Fee: -0.12%, Neto: +0.09%)",
+      "context": {
+        "score": 99,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.9935,
+        "vol_surge": 2.44,
         "vol_surge_1m": 1.0,
         "fii_score": 60,
         "obv_trend": "ACCUMULATING",
