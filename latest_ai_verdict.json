@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-30 08:00:10",
+  "timestamp": "2026-12-30 08:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -948,6 +948,21 @@
       "fii_score": 65,
       "vol_surge_1m": 1.24,
       "vol_surge": 1.24,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "LTCUSDT",
+      "score": 60,
+      "price": 39.65,
+      "rsi_1m": 48.0,
+      "rsi_2m": 48.0,
+      "rsi_5m": 48.0,
+      "rsi_15m": 48.0,
+      "rsi_1h": 48.0,
+      "fii_score": 40,
+      "vol_surge_1m": 0.54,
+      "vol_surge": 0.54,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
