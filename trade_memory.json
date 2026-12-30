@@ -1,10 +1,10 @@
 {
   "stats": {
-    "total_trades": 331,
-    "wins": 206,
+    "total_trades": 332,
+    "wins": 207,
     "losses": 125,
-    "win_rate_pct": 62.24,
-    "total_pnl_usd": 1.3789
+    "win_rate_pct": 62.35,
+    "total_pnl_usd": 1.5598
   },
   "learned_rules": {
     "blocked_patterns": [
@@ -7674,6 +7674,30 @@
       "pnl_usd": 0.1957,
       "result": "WIN",
       "notes": "Real LONG exited via Trailing Floor +1.32% (Cima +2.07%, Actual +1.30%) (Bruto: +1.30%, Fee: -0.12%, Neto: +1.18%)",
+      "context": {
+        "score": 95,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.1765,
+        "vol_surge": 2.39,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "BULL"
+      }
+    },
+    {
+      "timestamp": "2026-12-30 11:42:43",
+      "timestamp_ms": 1798630963665,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "OPUSDT",
+      "side": "LONG",
+      "entry_price": 0.06473,
+      "exit_price": 0.06549418,
+      "pnl_usd": 0.1809,
+      "result": "WIN",
+      "notes": "Real LONG exited via Trailing Floor +1.20% (Cima +1.95%, Actual +1.18%) (Bruto: +1.18%, Fee: -0.12%, Neto: +1.06%)",
       "context": {
         "score": 95,
         "rsi_15m": 50.0,
@@ -15612,6 +15636,30 @@
       "pnl_usd": 0.1957,
       "result": "WIN",
       "notes": "Real LONG exited via Trailing Floor +1.32% (Cima +2.07%, Actual +1.30%) (Bruto: +1.30%, Fee: -0.12%, Neto: +1.18%)",
+      "context": {
+        "score": 95,
+        "rsi_15m": 50.0,
+        "atr_pct_15m": 1.1765,
+        "vol_surge": 2.39,
+        "vol_surge_1m": 1.0,
+        "fii_score": 60,
+        "obv_trend": "ACCUMULATING",
+        "macro_trend_4h": "BULL"
+      }
+    },
+    {
+      "timestamp": "2026-12-30 11:42:43",
+      "timestamp_ms": 1798630963665,
+      "account_id": "R-01",
+      "group_name": "CUENTA REAL",
+      "source": "REAL",
+      "symbol": "OPUSDT",
+      "side": "LONG",
+      "entry_price": 0.06473,
+      "exit_price": 0.06549418,
+      "pnl_usd": 0.1809,
+      "result": "WIN",
+      "notes": "Real LONG exited via Trailing Floor +1.20% (Cima +1.95%, Actual +1.18%) (Bruto: +1.18%, Fee: -0.12%, Neto: +1.06%)",
       "context": {
         "score": 95,
         "rsi_15m": 50.0,

@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30 11:39:22 UTC",
+  "updated_at": "2026-12-30 11:42:46 UTC",
   "elite_tokens": [
     {
       "symbol": "NEARUSDT",
@@ -136,10 +136,18 @@
       "win_rate": 66.7,
       "net_pnl": 0.08,
       "tier": "🟢 A SÓLIDO"
+    },
+    {
+      "symbol": "OPUSDT",
+      "total": 3,
+      "wins": 2,
+      "win_rate": 66.7,
+      "net_pnl": -0.01,
+      "tier": "🟢 A SÓLIDO"
     }
   ],
   "blacklisted_tokens": [],
   "global_sim_wr": 71.9,
   "total_sim_trades": 1343,
-  "total_real_trades": 30
+  "total_real_trades": 31
 }
