@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-12-30 12:00:16",
-  "selected_symbol": "NEARUSDT",
-  "action": "BUY_LONG",
-  "approved": true,
-  "confidence": 98,
-  "reasoning": "NEARUSDT cumple estrictamente con todos los parámetros cuantitativos de la estrategia QuantEdge (Score 99/100, RS_8H +7.75%, spread y profundidad excelentes). Al no existir cisnes negros ni violaciones en el libro de órdenes, se aprueba la operación LONG según las directrices del Comité.",
+  "timestamp": "2026-12-30 12:17:14",
+  "selected_symbol": "NONE",
+  "action": "HOLD",
+  "approved": false,
+  "confidence": 95,
+  "reasoning": "Protección Vela Fresca: 17.2m desde cierre :00/:30 (>10m). Esperando próxima vela cerrada.",
   "top_candidates": [
     {
       "symbol": "NEARUSDT",
