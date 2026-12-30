@@ -20,8 +20,8 @@
     "side": "LONG",
     "setup": "RS_BREAK",
     "quantity": 7.0,
-    "highest_price": 2.45274444,
-    "phase": 1,
+    "highest_price": 2.46811853,
+    "phase": 2,
     "initial_sl_pct": -3.2,
     "target_tp_pct": 6.0,
     "max_hold_hours": 24.0,
@@ -33,8 +33,8 @@
     "macro_regime": "BULL",
     "entry_time_ms": 1798632031776,
     "btc_entry_price": 48624.09,
-    "holding_cycles": 2,
-    "volatility_regime": "F1 Proteccion ATR (Cima +0.56% | SL -3.20%)"
+    "holding_cycles": 4,
+    "volatility_regime": "F2 Escudo Break-Even (Cima +1.19% | Piso +0.25%)"
   },
   "last_trade_time": "26-12-30<br>12:00",
   "status": "🟢 En Vivo FUTURES LONG 2x (NEARUSDT @ $2.4390)",
