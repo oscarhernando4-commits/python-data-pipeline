@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-31 10:00:09",
+  "timestamp": "2026-12-31 10:15:59",
   "selected_symbol": "NONE",
   "action": "HOLD",
   "approved": false,
@@ -168,6 +168,21 @@
       "fii_score": 40,
       "vol_surge_1m": 1.03,
       "vol_surge": 1.03,
+      "trade_quality": "B_TREND",
+      "macro_trend": "BULLISH"
+    },
+    {
+      "symbol": "SOLUSDT",
+      "score": 75,
+      "price": 60.68,
+      "rsi_1m": 53.6,
+      "rsi_2m": 53.6,
+      "rsi_5m": 53.6,
+      "rsi_15m": 53.6,
+      "rsi_1h": 53.6,
+      "fii_score": 40,
+      "vol_surge_1m": 0.89,
+      "vol_surge": 0.89,
       "trade_quality": "B_TREND",
       "macro_trend": "BULLISH"
     },
@@ -573,6 +588,21 @@
       "fii_score": 40,
       "vol_surge_1m": 1.18,
       "vol_surge": 1.18,
+      "trade_quality": "C_WAIT",
+      "macro_trend": "BEARISH"
+    },
+    {
+      "symbol": "LTCUSDT",
+      "score": 65,
+      "price": 41.49,
+      "rsi_1m": 70.0,
+      "rsi_2m": 70.0,
+      "rsi_5m": 70.0,
+      "rsi_15m": 70.0,
+      "rsi_1h": 70.0,
+      "fii_score": 40,
+      "vol_surge_1m": 0.66,
+      "vol_surge": 0.66,
       "trade_quality": "C_WAIT",
       "macro_trend": "BEARISH"
     },
