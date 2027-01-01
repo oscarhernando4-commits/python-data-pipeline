@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 14:25:12 UTC",
+  "updated_at": "2027-01-01 14:29:22 UTC",
   "elite_tokens": [
     {
       "symbol": "NEARUSDT",
@@ -7,6 +7,14 @@
       "wins": 4,
       "win_rate": 100.0,
       "net_pnl": 0.57,
+      "tier": "💎 A+ ÉLITE"
+    },
+    {
+      "symbol": "ADAUSDT",
+      "total": 2,
+      "wins": 2,
+      "win_rate": 100.0,
+      "net_pnl": 0.12,
       "tier": "💎 A+ ÉLITE"
     },
     {
@@ -47,14 +55,6 @@
       "wins": 1,
       "win_rate": 100.0,
       "net_pnl": 0.08,
-      "tier": "🔵 B BALANCED"
-    },
-    {
-      "symbol": "ADAUSDT",
-      "total": 1,
-      "wins": 1,
-      "win_rate": 100.0,
-      "net_pnl": 0.1,
       "tier": "🔵 B BALANCED"
     },
     {
@@ -149,5 +149,5 @@
   "blacklisted_tokens": [],
   "global_sim_wr": 71.8,
   "total_sim_trades": 1347,
-  "total_real_trades": 32
+  "total_real_trades": 33
 }
